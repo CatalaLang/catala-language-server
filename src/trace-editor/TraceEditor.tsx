@@ -24,7 +24,12 @@ import { fieldValue, PANEL_HEIGHT_VAR, readTraceTest } from './traceUtils';
 import { DataPanel } from './TraceData';
 import TracePanel, { preStyle, type FilterCommand } from './TracePanel';
 import { useJoyride } from 'react-joyride';
-import { TutoMenu, tutoLocale, tutoOptions } from '../shared/Tutorial';
+import {
+  HelpButton,
+  TutoMenu,
+  tutoLocale,
+  tutoOptions,
+} from '../shared/Tutorial';
 import { tutoChapters, tutoSteps } from './tutorial';
 
 type RunState =
@@ -252,11 +257,13 @@ export default function TraceEditor({ vscode }: Props): ReactElement {
     <DependenciesContext.Provider value={dependencies}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {Tour}
+        <HelpButton onStart={() => controls.start()} />
         {tutoState.status === 'running' && (
           <TutoMenu
             state={tutoState}
             controls={controls}
             chapters={tutoChapters}
+            corner="bottom"
           />
         )}
 
@@ -267,10 +274,16 @@ export default function TraceEditor({ vscode }: Props): ReactElement {
               scope.scopeName &&
               `  —  ${scope.scopeName}`}
           </h2>
-          <VscodeButton icon="play" disabled={running} onClick={onRunScope}>
+          <VscodeButton
+            id="traceRun"
+            icon="play"
+            disabled={running}
+            onClick={onRunScope}
+          >
             <FormattedMessage id={running ? 'trace.running' : 'trace.run'} />
           </VscodeButton>
           <VscodeButton
+            id="traceOpenGui"
             icon="tools"
             onClick={(event) => {
               event.preventDefault();
