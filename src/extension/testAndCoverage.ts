@@ -19,6 +19,7 @@ import type {
 } from '../generated/catala_types';
 import { logger } from './logger';
 
+
 type ClerkLocation = {
   file: string;
   range: vscode.Range;
