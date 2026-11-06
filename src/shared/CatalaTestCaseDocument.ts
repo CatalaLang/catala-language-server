@@ -103,7 +103,7 @@ export class CatalaTestCaseDocument
     const fileData = await CatalaTestCaseDocument.readFile(dataFile);
     const document = new CatalaTestCaseDocument(uri, fileData);
     document._parseResults = stampParseResultsUids(
-      await parseContents(fileData, document._uri, document._language)
+      await parseContents(fileData, uri, getLanguageFromUri(uri))
     );
     document._rebuilt = rebuiltFrom(document._parseResults);
     document._diskText = await document.readDiskText();
