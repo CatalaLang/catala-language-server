@@ -34,6 +34,7 @@ import {
   codeBlockRanges,
 } from './extension/catalaFolding';
 import path from 'path';
+import { catalaLangs } from './generated/languages';
 import { SettingsStore } from './extension/settingsStore';
 import { TestMacroController } from './extension/TestMacroController';
 
@@ -671,7 +672,7 @@ export async function activate(
 
   context.subscriptions.push(
     vscode.languages.registerFoldingRangeProvider(
-      ['catala_en', 'catala_fr', 'catala_pl'].map((language) => ({ language })),
+      catalaLangs.map((l) => ({ language: l.config_id })),
       {
         provideFoldingRanges(document) {
           const lines = document.getText().split(/\r?\n/);

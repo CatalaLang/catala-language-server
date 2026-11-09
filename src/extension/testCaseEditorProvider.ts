@@ -24,6 +24,7 @@ import {
 } from '../test-case-editor/testCaseCompilerInterop';
 import { renameIfNeeded } from '../test-case-editor/testCaseUtils';
 import { CatalaTestCaseDocument } from '../shared/CatalaTestCaseDocument';
+import { catalaLangs } from '../generated/languages';
 import type { SettingsSource } from './settingsStore';
 import { resolveLanguage } from '../shared/settings';
 import type { ResultController } from './testAndCoverage';
@@ -84,8 +85,12 @@ export async function testScopePicker(
     if (picked === browseItem) {
       const fileUri = await vscode.window.showOpenDialog({
         filters: {
-          'Catala Files': ['catala_fr', 'catala_en', 'catala_pl'],
-        },
+                  'Catala Files': catalaLangs
+                    .map((lang) => 'catala_' + lang.code)
+                    .concat(
+                      catalaLangs.map((lang) => 'catala_' + lang.code + '.md')
+                    ),
+                },
       });
       if (!fileUri?.[0]) return [];
       filename = fileUri[0].fsPath;
