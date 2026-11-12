@@ -70,8 +70,18 @@ steps:
       - (cd tests/regressions && ./output_module_deps_test.sh)
       - xvfb-run -a npm run test:e2e || { find .extest/settings/logs -name '*Catala*.log' -exec tail -n 200 {} +; exit 1; }
 
-  - name: Upload failure screenshots
+  - name: Index failure screenshots
     depends_on: Run tests
+    when:
+      - status: [ failure ]
+        event: [ pull_request ]
+    failure: ignore
+    image: *catala_image
+    commands:
+      - tests/screenshots_index.sh .extest/screenshots
+
+  - name: Upload failure screenshots
+    depends_on: Index failure screenshots
     when:
       - status: [ failure ]
         event: [ pull_request ]
