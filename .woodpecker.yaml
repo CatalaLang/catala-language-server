@@ -70,29 +70,19 @@ steps:
       - (cd tests/regressions && ./output_module_deps_test.sh)
       - xvfb-run -a npm run test:e2e || { find .extest/settings/logs -name '*Catala*.log' -exec tail -n 200 {} +; exit 1; }
 
-  - name: Index failure screenshots
+  # A plain step rather than plugin-surge-preview, which comments on the PR with the token's owner as author
+  - name: Upload failure screenshots
     depends_on: Run tests
     when:
       - status: [ failure ]
         event: [ pull_request ]
     failure: ignore
     image: *catala_image
+    environment:
+      SURGE_TOKEN:
+        from_secret: surge
     commands:
       - tests/screenshots_index.sh .extest/screenshots
-
-  - name: Upload failure screenshots
-    depends_on: Index failure screenshots
-    when:
-      - status: [ failure ]
-        event: [ pull_request ]
-      - event: [ pull_request_closed ]
-    failure: ignore
-    image: docker.io/woodpeckerci/plugin-surge-preview
-    settings:
-      path: ./.extest/screenshots
-      surge_token:
-        from_secret: surge
-      forge_type: github
-      forge_url: https://github.com
-      forge_repo_token:
-        from_secret: github-issues
+      - DOMAIN="catalalang-catala-language-server-pr-$${CI_COMMIT_PULL_REQUEST}.surge.sh"
+      - npx --yes surge@0.44.5 ./.extest/screenshots "$${DOMAIN}"
+      - echo "Failure screenshots at https://$${DOMAIN}"
