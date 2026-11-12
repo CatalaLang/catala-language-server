@@ -11,6 +11,7 @@ import { execSync } from 'child_process';
 import * as vscode from 'vscode';
 import { CatalaTestCaseDocument } from '../../shared/CatalaTestCaseDocument';
 import { retargetBrokenTest } from '../../test-case-editor/testCaseCompilerInterop';
+import { assertKind, expectKind, show } from './assertKind';
 
 const fixtures = path.resolve(__dirname, '../../../tests/round_trip');
 
@@ -131,7 +132,7 @@ suite('Broken test document', function () {
     const original = fs.readFileSync(file);
 
     const doc = await CatalaTestCaseDocument.create(uri, undefined);
-    assert.strictEqual(doc.parseResults.kind, 'BrokenTest');
+    expectKind(doc.parseResults, 'BrokenTest');
     assert.strictEqual(doc.rebuilt?.length, 3);
 
     await doc.saveAs(uri, token);
@@ -140,7 +141,7 @@ suite('Broken test document', function () {
 
     await doc.replaceOriginal();
     assert.ok(!fs.existsSync(file + '.repair'), 'working copy removed');
-    assert.strictEqual(doc.parseResults.kind, 'Results');
+    expectKind(doc.parseResults, 'Results');
     const replaced = fs.readFileSync(file, 'utf8');
     assert.notStrictEqual(replaced, original.toString());
     assert.ok(replaced.includes('> Using Optionals'));
@@ -149,7 +150,7 @@ suite('Broken test document', function () {
 
     // ...and what was written reads as an ordinary, healthy test
     const reopened = await CatalaTestCaseDocument.create(uri, undefined);
-    assert.strictEqual(reopened.parseResults.kind, 'Results');
+    expectKind(reopened.parseResults, 'Results');
   });
 
   test('discards the working copy and starts over', async () => {
@@ -164,7 +165,7 @@ suite('Broken test document', function () {
 
     await doc.discardWorkingCopy();
     assert.ok(!fs.existsSync(file + '.repair'), 'working copy removed');
-    assert.strictEqual(doc.parseResults.kind, 'BrokenTest');
+    expectKind(doc.parseResults, 'BrokenTest');
     assert.strictEqual(doc.rebuilt?.length, 3);
     assert.ok(fs.readFileSync(file).equals(original), 'original untouched');
   });
@@ -175,7 +176,7 @@ suite('Broken test document', function () {
 
     const doc = await CatalaTestCaseDocument.create(uri, undefined);
     const initial = doc.rebuilt;
-    assert.ok(initial?.length === 3);
+    assert.ok(initial?.length === 3, show(doc.parseResults));
 
     let edits = 0;
     doc.onDidChange(() => (edits += 1));
@@ -194,7 +195,7 @@ suite('Broken test document', function () {
 
       const doc = await CatalaTestCaseDocument.create(uri, undefined);
       const initial = doc.rebuilt;
-      assert.ok(initial?.length === 3);
+      assert.ok(initial?.length === 3, show(doc.parseResults));
 
       // A batched edit: its 350 ms timer is still pending when we discard.
       doc.setRebuilt(initial.slice(1), true);
@@ -203,7 +204,7 @@ suite('Broken test document', function () {
       await new Promise((r) => setTimeout(r, 500));
 
       const results = doc.parseResults;
-      assert.ok(results.kind === 'BrokenTest');
+      assertKind(results, 'BrokenTest');
       assert.strictEqual(
         results.value.tests.filter((t) => t.rebuilt !== undefined).length,
         3,
@@ -217,7 +218,7 @@ suite('Broken test document', function () {
         undefined
       );
       const initial = doc.rebuilt;
-      assert.ok(initial?.length === 3);
+      assert.ok(initial?.length === 3, show(doc.parseResults));
       let lastEdit:
         | vscode.CustomDocumentEditEvent<CatalaTestCaseDocument>
         | undefined;
@@ -241,9 +242,9 @@ suite('Broken test document', function () {
     const uri = vscode.Uri.file(path.join(dir, 'test_optionals.catala_en'));
 
     const doc = await CatalaTestCaseDocument.create(uri, undefined);
-    assert.strictEqual(doc.parseResults.kind, 'BrokenTest');
+    expectKind(doc.parseResults, 'BrokenTest');
     const initial = doc.rebuilt;
-    assert.ok(initial?.length === 3);
+    assert.ok(initial?.length === 3, show(doc.parseResults));
 
     // The edit VS Code would put on the undo stack.
     let lastEdit:
@@ -254,7 +255,7 @@ suite('Broken test document', function () {
     doc.setRebuilt(initial.slice(1), false);
     assert.strictEqual(doc.rebuilt?.length, 2);
     let results = doc.parseResults;
-    assert.ok(results.kind === 'BrokenTest');
+    assertKind(results, 'BrokenTest');
     assert.strictEqual(
       results.value.tests.filter((t) => t.rebuilt !== undefined).length,
       2,
@@ -264,7 +265,7 @@ suite('Broken test document', function () {
     assert.ok(lastEdit !== undefined);
     lastEdit.undo();
     results = doc.parseResults;
-    assert.ok(results.kind === 'BrokenTest');
+    assertKind(results, 'BrokenTest');
     assert.strictEqual(
       results.value.tests.filter((t) => t.rebuilt !== undefined).length,
       3,
@@ -273,7 +274,7 @@ suite('Broken test document', function () {
 
     lastEdit.redo();
     results = doc.parseResults;
-    assert.ok(results.kind === 'BrokenTest');
+    assertKind(results, 'BrokenTest');
     assert.strictEqual(
       results.value.tests.filter((t) => t.rebuilt !== undefined).length,
       2,
@@ -289,19 +290,19 @@ suite('Broken test document', function () {
       undefined
     );
     const initial = doc.rebuilt;
-    assert.ok(initial?.length === 3);
+    assert.ok(initial?.length === 3, show(doc.parseResults));
     let lastEdit:
       | vscode.CustomDocumentEditEvent<CatalaTestCaseDocument>
       | undefined;
     doc.onDidChange((e) => (lastEdit = e));
     doc.setRebuilt(initial.slice(1), false);
     await doc.replaceOriginal();
-    assert.strictEqual(doc.parseResults.kind, 'Results');
+    expectKind(doc.parseResults, 'Results');
 
     assert.ok(lastEdit !== undefined);
     lastEdit.undo();
-    assert.strictEqual(
-      doc.parseResults.kind,
+    expectKind(
+      doc.parseResults,
       'Results',
       'undo brought the broken test back'
     );
@@ -316,7 +317,7 @@ suite('Broken test document', function () {
       undefined
     );
     const results = doc.parseResults;
-    assert.ok(results.kind === 'BrokenTest');
+    assertKind(results, 'BrokenTest');
     const lines = (t: {
       test_inputs: Map<string, { value?: { value: { value: unknown } } }>;
     }): { attrs: { kind: string }[] }[] => {
@@ -336,7 +337,7 @@ suite('Broken test document', function () {
     }
     doc.retarget(unstamped);
     const after = doc.parseResults;
-    assert.ok(after.kind === 'BrokenTest');
+    assertKind(after, 'BrokenTest');
     for (const pair of after.value.tests) {
       assert.ok(
         pair.rebuilt && stamped(pair.rebuilt),
@@ -359,19 +360,19 @@ suite('Broken test document', function () {
       fs.readFileSync(module, 'utf8').replace(/\bamount\b/g, 'base')
     );
     const reads = await CatalaTestCaseDocument.create(uri, undefined);
-    assert.strictEqual(reads.parseResults.kind, 'Results');
+    expectKind(reads.parseResults, 'Results');
     assert.ok(fs.existsSync(file + '.repair'), 'the draft was dropped');
     assert.notStrictEqual(reads.workingCopySaved, null);
 
     await reads.openWorkingCopy();
-    assert.strictEqual(reads.parseResults.kind, 'BrokenTest');
+    expectKind(reads.parseResults, 'BrokenTest');
     assert.ok(reads.originalReads);
     assert.strictEqual(reads.workingCopySaved, null);
 
     // Discarded from the banner: the open test is left as it is.
     const again = await CatalaTestCaseDocument.create(uri, undefined);
     await again.discardWorkingCopy();
-    assert.strictEqual(again.parseResults.kind, 'Results');
+    expectKind(again.parseResults, 'Results');
     assert.ok(!fs.existsSync(file + '.repair'));
     assert.strictEqual(again.workingCopySaved, null);
   });
@@ -386,7 +387,7 @@ suite('Broken test document', function () {
       undefined
     );
     const results = doc.parseResults;
-    assert.ok(results.kind === 'CannotOpen', `got ${results.kind}`);
+    assertKind(results, 'CannotOpen');
     assert.strictEqual(results.value.cause.kind, 'ModuleWontBuild');
     assert.match(results.value.message, /Count/);
     assert.strictEqual(doc.rebuilt, undefined);
@@ -400,7 +401,7 @@ suite('Broken test document', function () {
       fs.readFileSync(module, 'utf8').replace('Count', 'money')
     );
     await doc.revert(token);
-    assert.strictEqual(doc.parseResults.kind, 'Results');
+    expectKind(doc.parseResults, 'Results');
   });
 
   test('a test file catala refuses is fixed in the text', async () => {
@@ -416,7 +417,7 @@ suite('Broken test document', function () {
       undefined
     );
     const results = doc.parseResults;
-    assert.ok(results.kind === 'CannotOpen', `got ${results.kind}`);
+    assertKind(results, 'CannotOpen');
     assert.strictEqual(results.value.cause.kind, 'TestFileInvalid');
     assert.notStrictEqual(results.value.message, '');
     assert.ok(!fs.existsSync(file + '.repair'), 'nothing written');
@@ -441,7 +442,7 @@ suite('Broken test document', function () {
 
     // Reopened: the draft fits its new target exactly; it is still a repair.
     const reopened = await CatalaTestCaseDocument.create(uri, undefined);
-    assert.strictEqual(reopened.parseResults.kind, 'BrokenTest');
+    expectKind(reopened.parseResults, 'BrokenTest');
     assert.strictEqual(reopened.rebuilt?.length, 1);
 
     // The draft's module stops building: an error page, the draft kept.
@@ -452,13 +453,13 @@ suite('Broken test document', function () {
       source.replace('input amount content money', 'input amount content Count')
     );
     const blocked = await CatalaTestCaseDocument.create(uri, undefined);
-    assert.strictEqual(blocked.parseResults.kind, 'CannotOpen');
+    expectKind(blocked.parseResults, 'CannotOpen');
     assert.ok(fs.existsSync(file + '.repair'), 'the draft was dropped');
 
     // Fixed, then Retry: back to the draft.
     fs.writeFileSync(module, source);
     await blocked.revert(token);
-    assert.strictEqual(blocked.parseResults.kind, 'BrokenTest');
+    expectKind(blocked.parseResults, 'BrokenTest');
     assert.strictEqual(blocked.rebuilt?.length, 1);
   });
 
@@ -468,7 +469,7 @@ suite('Broken test document', function () {
     const uri = vscode.Uri.file(file);
 
     const doc = await CatalaTestCaseDocument.create(uri, undefined);
-    assert.strictEqual(doc.parseResults.kind, 'BrokenTest');
+    expectKind(doc.parseResults, 'BrokenTest');
     assert.strictEqual(doc.rebuilt?.length, 0);
 
     await doc.saveAs(uri, token);
