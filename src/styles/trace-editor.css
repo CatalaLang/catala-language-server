@@ -59,3 +59,13 @@
     rgba(255, 50, 50, 0.2)
   );
 }
+
+/* What the style of a value, set by its kind, puts before and after it: the
+   currency sign of a money. */
+.trace-value::before {
+  content: var(--before);
+}
+
+.trace-value::after {
+  content: var(--after);
+}

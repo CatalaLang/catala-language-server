@@ -300,6 +300,7 @@
   "trace.fulfilled": "rempli",
   "trace.notFulfilled": "non rempli",
   "trace.absent": "Absent",
+  "trace.equalTo": "égal à",
   "trace.openLocation": "Ouvrir {target}",
   "trace.kind.scope": "Appels du champ d'application",
   "trace.kind.subScopeCall": "Variable champ d'application",

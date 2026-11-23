@@ -300,6 +300,7 @@
   "trace.fulfilled": "fulfilled",
   "trace.notFulfilled": "not fulfilled",
   "trace.absent": "Absent",
+  "trace.equalTo": "equal to",
   "trace.openLocation": "Open {target}",
   "trace.kind.scope": "Calls to scope",
   "trace.kind.subScopeCall": "Internal scope",

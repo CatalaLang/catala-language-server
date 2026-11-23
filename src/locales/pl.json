@@ -300,6 +300,7 @@
   "trace.fulfilled": "spełniony",
   "trace.notFulfilled": "niespełniony",
   "trace.absent": "Brak",
+  "trace.equalTo": "równe",
   "trace.openLocation": "Otwórz {target}",
   "trace.kind.scope": "Wywołania zakresu",
   "trace.kind.subScopeCall": "Zakres wewnętrzny",
