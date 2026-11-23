@@ -9,7 +9,12 @@ import {
 import type { JsonValue } from '../shared/util_client';
 import { getVsCodeApi } from '../shared/webviewApi';
 import type { TraceUpMessage } from './messages';
-import { LocationSnippet, candidatePaths } from './LocationSnippet';
+import {
+  LocationSnippet,
+  candidatePaths,
+  inlineCode,
+  useSnippet,
+} from './LocationSnippet';
 import { isSelectingText } from './traceMenu';
 import type { AddFilter } from './traceMenu';
 import type {
@@ -288,7 +293,26 @@ export default function TraceNode({
     }
   }, [hasMismatch]);
   const open = expanded;
-  if (filtering && !subtreeMatches(te, filters, intl, filterKind)) {
+  const hidden = filtering && !subtreeMatches(te, filters, intl, filterKind);
+  const described: Described = describeNode(te, intl);
+  const snippetPos =
+    !hidden && described.showsCode
+      ? (te.codeSpan ?? elementCodeSpan(te))
+      : undefined;
+  const withRuleHeader = te.element.kind === 'scope_var';
+  // Fetched here, before the hidden nodes leave: short code is shown in the
+  // row, longer code behind the code pill.
+  const snippet = useSnippet(snippetPos, withRuleHeader);
+  const shortCode =
+    snippet && te.element.kind == 'match_condition'
+      ? inlineCode(snippet.text)
+      : undefined;
+  // Not shown while the code is fetched: it may turn out short.
+  const codePill =
+    snippetPos !== undefined &&
+    snippet !== undefined &&
+    shortCode === undefined;
+  if (hidden) {
     return null;
   }
   const [childFilters] = filtering
@@ -307,13 +331,9 @@ export default function TraceNode({
       matchClass = state === 'mismatch' ? 'failedMatch' : 'successMatch';
     }
   }
-  const described: Described = describeNode(te, intl);
   // The kind of a scope variable: the targets of steps of the tutorial.
   const kind =
     te.element.kind === 'scope_var' ? described.className : undefined;
-  const snippetPos = described.showsCode
-    ? (te.codeSpan ?? elementCodeSpan(te))
-    : undefined;
   const accentColor =
     te.element.kind === 'assertion'
       ? !te.trace
@@ -341,7 +361,7 @@ export default function TraceNode({
       : undefined;
   const conditionsCount = [
     containerValue !== undefined,
-    snippetPos !== undefined,
+    codePill,
     dependencies.length > 0,
     consPos !== undefined,
   ].filter(Boolean).length;
@@ -377,6 +397,9 @@ export default function TraceNode({
           </span>
         )}
         <ValueView te={te} described={described} filters={filters} />
+        {shortCode !== undefined && snippetPos && (
+          <CodeView code={shortCode} pos={snippetPos} filters={filters} />
+        )}
         <span style={pillsStyle}>
           {conditionsCount > 1 && (
             <PillsToggle
@@ -403,7 +426,7 @@ export default function TraceNode({
                   onToggle={() => setShowValue((v) => !v)}
                 />
               )}
-              {snippetPos && (
+              {codePill && (
                 <Pill
                   labelId="trace.code"
                   active={showCode}
@@ -470,12 +493,12 @@ export default function TraceNode({
           </div>
         </div>
       )}
-      {showCode && snippetPos && (
+      {showCode && codePill && snippetPos && (
         <div style={openContentStyle}>
           <LocationSnippet
             pos={snippetPos}
             filters={filters}
-            withRuleHeader={te.element.kind === 'scope_var'}
+            withRuleHeader={withRuleHeader}
           />
         </div>
       )}
@@ -680,6 +703,43 @@ function ScopeVarGroup({
   );
 }
 
+// The code of a node, short enough to be shown in its row: in place of the
+// code pill, as ValueView shows a short value in place of the value pill.
+function CodeView({
+  code,
+  pos,
+  filters,
+}: {
+  code: string;
+  pos: CodeLocation;
+  filters: Filter[];
+}): ReactElement {
+  const cwd = useContext(CwdContext);
+  const intl = useIntl();
+  const onClick = (e: MouseEvent): void => {
+    e.stopPropagation();
+    const message: TraceUpMessage = {
+      kind: 'openLocation',
+      files: candidatePaths(cwd, pos.file),
+      start: pos.start,
+      end: pos.end,
+    };
+    getVsCodeApi().postMessage(message);
+  };
+  return (
+    <code
+      style={inlineCodeStyle}
+      title={intl.formatMessage(
+        { id: 'trace.openLocation' },
+        { target: posText(pos) }
+      )}
+      onClick={onClick}
+    >
+      <HighlightText filters={filters} text={code} />
+    </code>
+  );
+}
+
 function ValueView({
   te,
   described,
@@ -835,6 +895,16 @@ const dependencyPillStyle: CSSProperties = {
   border: '1px solid var(--vscode-widget-border, transparent)',
   background: 'var(--vscode-editorWidget-background)',
   color: 'var(--vscode-foreground)',
+};
+
+const inlineCodeStyle: CSSProperties = {
+  cursor: 'pointer',
+  padding: '0 4px',
+  borderRadius: 2,
+  fontFamily: 'var(--vscode-editor-font-family, monospace)',
+  background:
+    'var(--vscode-textCodeBlock-background, var(--vscode-editor-background))',
+  border: '1px solid var(--vscode-panel-border, transparent)',
 };
 
 const containerValueStyle: CSSProperties = {
