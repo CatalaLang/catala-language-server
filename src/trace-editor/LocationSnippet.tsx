@@ -106,6 +106,44 @@ function headerLines(above: string[], first: string): number {
   return above.length - top;
 }
 
+// -- Cutting the snippet to its columns ---------------------------------------
+
+/** The [lines] of a snippet, its last one being [pos.end.line], cut to the
+    columns of [pos] (counted from 1, the end one excluded): what comes before
+    the start is blanked rather than removed, so that the next lines stay
+    aligned, then the indentation the lines share is replaced by one space.
+    Without [cutStart], the first line is kept whole. */
+function cutToColumns(
+  lines: string[],
+  pos: CodeLocation,
+  cutStart: boolean
+): string[] {
+  const last = lines.length - 1;
+  const cut = lines.map((line, i) => {
+    let text = line;
+    if (i === last && pos.end.character > 0) {
+      text = text.slice(0, pos.end.character - 1);
+    }
+    if (i === 0 && cutStart && pos.start.character > 0) {
+      const from = Math.min(pos.start.character - 1, text.length);
+      text = ' '.repeat(from) + text.slice(from);
+    }
+    return text;
+  });
+  // The indentation the lines share, blank lines aside: it is removed below.
+  const indent = Math.min(
+    ...cut
+      .filter((l) => l.trim() !== '')
+      .map((l) => l.length - l.trimStart().length)
+  );
+  const dedented = Number.isFinite(indent)
+    ? cut.map((l) => l.slice(indent))
+    : cut;
+  // One space before each line, added once the indentation is removed: taking
+  // it from the indentation could cut the code of a line that has none.
+  return dedented.map((l) => ` ${l}`);
+}
+
 // -- Components ----------------------------------------------------------------
 
 function SnippetBlock({
@@ -195,7 +233,10 @@ export function LocationSnippet({
   }
   const lines = body.map((e) => e?.text ?? '');
   const header = above.slice(above.length - headerLines(above, lines[0]));
-  const text = [...header, ...lines].join('\n');
+  // A rule header, above or on the first line, is shown whole.
+  const cutStart =
+    header.length === 0 && !(withRuleHeader && RULE_HEADER.test(lines[0]));
+  const text = cutToColumns([...header, ...lines], pos, cutStart).join('\n');
   return (
     <SnippetBlock pos={pos} file={file}>
       <HighlightText filters={filters} text={text} />
