@@ -315,7 +315,7 @@
   "trace.kind.function": "Function",
   "trace.kind.condition": "Condition",
   "trace.kind.branchTaken": "Branch taken",
-  "trace.kind.branchCase": "Branch: case",
+  "trace.kind.branchCase": "Branch taken: case",
   "trace.kind.assertion": "Assertion",
   "trace.kind.definition": "Definition",
   "trace.kind.error": "Error"
