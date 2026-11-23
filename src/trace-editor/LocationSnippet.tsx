@@ -276,9 +276,14 @@ const snippetStyle: CSSProperties = {
   margin: '2px 0 4px 22px',
 };
 
+// The open button (at least 26×24 px, placed 2 px from the top and 8 px from
+// the right) must fit in the code: the code leaves room on its right for it,
+// and is at least as high, even on a single line.
 const sourceStyle: CSSProperties = {
   margin: 0,
-  padding: '2px 40px 2px 6px',
+  padding: '2px 42px 2px 6px',
+  minHeight: 30,
+  boxSizing: 'border-box',
   background:
     'var(--vscode-textCodeBlock-background, var(--vscode-editor-background))',
   border: '1px solid var(--vscode-panel-border, transparent)',
