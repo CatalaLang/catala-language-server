@@ -237,13 +237,15 @@ export function useSnippet(
 }
 
 // The longest code shown in the row of a node, rather than behind a pill.
-const INLINE_CODE_MAX = 15;
+const INLINE_CODE_MAX = 20;
 
 /** The code of a snippet, when it is short enough to be shown in the row of
     its node: on one line, of at most INLINE_CODE_MAX characters. */
 export function inlineCode(text: string): string | undefined {
   const code = text.trim();
-  return code !== '' && !code.includes('\n') && code.length <= INLINE_CODE_MAX
+  return code !== '' &&
+    !code.includes('\n') &&
+    (code.length <= INLINE_CODE_MAX || !code.includes(' '))
     ? code
     : undefined;
 }

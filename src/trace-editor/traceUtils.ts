@@ -1041,7 +1041,7 @@ export function scopeVarRole(kind: TraceKind): ScopeVarRole {
 // TODO: still a guess. To be replaced by a field the Catala compiler would put
 // on the trace's scope variables, telling a sub-scope apart (ideally with the
 // name of the scope called, for the label).
-function subScopeCall(te: TraceElement): TraceElement | undefined {
+export function subScopeCall(te: TraceElement): TraceElement | undefined {
   if (te.element.kind !== 'scope_var') return undefined;
   const role = scopeVarRole(te.element);
   if (role !== 'output' && role !== 'internal') return undefined;

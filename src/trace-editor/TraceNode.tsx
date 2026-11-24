@@ -40,6 +40,7 @@ import {
   scopeVarRole,
   subtreeHasMismatch,
   subtreeMatches,
+  subScopeCall,
 } from './traceUtils';
 import {
   CwdContext,
@@ -246,6 +247,7 @@ export default function TraceNode({
   tested_scope,
   frames,
   addFilter,
+  expand,
 }: {
   te: TraceElement;
   depth: number;
@@ -254,6 +256,7 @@ export default function TraceNode({
   tested_scope?: string;
   frames: DependencyFrame[];
   addFilter: AddFilter;
+  expand?: boolean;
 }): ReactElement | null {
   const [showValue, setShowValue] = useState(false);
   const [showCode, setShowCode] = useState(false);
@@ -269,7 +272,7 @@ export default function TraceNode({
   const stepIndices = useContext(IndexContext);
   const filterKind = useContext(FilterKindContext);
   const intl = useIntl();
-  const defaultExpanded = depth < 2;
+  const defaultExpanded = depth < 2 || expand == true;
   const [expanded, setExpanded] = useState(defaultExpanded);
   useEffect(() => {
     setExpanded(
@@ -345,6 +348,7 @@ export default function TraceNode({
   const children = te.trace ?? [];
   const hasChildren = children.length > 0;
   const expandable = hasChildren || related.length > 0;
+  const expandChildren = subScopeCall(te) && children.length == 1;
   const containerValue =
     te.element.kind !== 'if_branching' &&
     te.element.kind !== 'scope_call' &&
@@ -537,6 +541,7 @@ export default function TraceNode({
                     tested_scope={testedScope}
                     frames={[{ nodes: children, before: i }, ...frames]}
                     addFilter={addFilter}
+                    expand={expandChildren}
                   />
                 );
                 return entry.kind === 'group' ? (
