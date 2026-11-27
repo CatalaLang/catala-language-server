@@ -9,9 +9,6 @@ import {
 } from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import { type WebviewApi } from 'vscode-webview';
-
-import { writeTestsUpMessage } from '../generated/catala_types';
 import { OpenGUI, OpenTextEditor, RunIcon } from './buttons';
 import {
   hasFailure,
@@ -21,9 +18,8 @@ import {
   testTitle,
 } from './testUtils';
 import type { CardGridArg, TestItemArg, TestMacro } from './types';
-import { TestDate, TestStateIcon } from './widgets';
+import { TestDate, TestPath, TestStateIcon } from './widgets';
 import { HighlightText } from '../shared/Highlight';
-import type { Filter } from '../FilterPin';
 
 // Maximum width, in characters, of each text column: a longer text wraps
 // instead of widening the table.
@@ -50,52 +46,6 @@ function isOverflowActive(event: HTMLSpanElement): boolean {
   return (
     event.offsetHeight < event.scrollHeight ||
     event.offsetWidth < event.scrollWidth
-  );
-}
-
-function TestPath({
-  vscode,
-  test,
-  filters,
-}: {
-  vscode: WebviewApi<unknown>;
-  test: TestMacro;
-  filters: Filter[];
-}): ReactElement {
-  const displayed = test.relative_filename ?? test.filename;
-  // `+ 1` keeps the separator on the directory side, and yields 0 (hence an
-  // empty directory) when the path is a bare file name. Both separators are
-  // looked for, since the fallback path is whatever the host reported.
-  const cut =
-    Math.max(displayed.lastIndexOf('/'), displayed.lastIndexOf('\\')) + 1;
-  const directory = displayed.slice(0, cut);
-  const name = displayed.slice(cut);
-  return (
-    <a
-      href=""
-      title={test.filename}
-      onClick={(event) => {
-        event.preventDefault();
-        vscode.postMessage(
-          writeTestsUpMessage(
-            isGui(test)
-              ? { kind: 'OpenInTestEditor', value: test.filename }
-              : {
-                  kind: 'OpenInTextEditor',
-                  value: { value: test.filename },
-                }
-          )
-        );
-      }}
-    >
-      {directory == '' ? null : (
-        <span className="test-path-directory">
-          {' '}
-          <HighlightText filters={filters} text={directory} />
-        </span>
-      )}
-      <HighlightText filters={filters} text={name} />
-    </a>
   );
 }
 
