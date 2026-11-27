@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactElement,
 } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -23,6 +24,21 @@ import type { CardGridArg, TestItemArg, TestMacro } from './types';
 import { TestDate, TestStateIcon } from './widgets';
 import { HighlightText } from '../shared/Highlight';
 import type { Filter } from '../FilterPin';
+
+// Maximum width, in characters, of each text column: a longer text wraps
+// instead of widening the table.
+const TITLE_MAX_CHARS = 30;
+const SCOPE_MAX_CHARS = 30;
+const DESCRIPTION_MAX_CHARS = 60;
+
+// Style of a text column at most [maxChars] wide. `anywhere` also breaks a
+// word longer than the column.
+function textColumnStyle(maxChars: number): CSSProperties {
+  return {
+    maxWidth: `${maxChars}ch`,
+    overflowWrap: 'anywhere',
+  };
+}
 
 /**
  * This function tells if the rendered span overflows or not,
@@ -127,15 +143,15 @@ function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
       <th className="path-column">
         <TestPath vscode={vscode} test={test} filters={filters} />
       </th>
-      <td>
-        <HighlightText filters={filters} text={testTitle(test)} />
+      <td style={textColumnStyle(TITLE_MAX_CHARS)}>
+        <HighlightText text={testTitle(test)} filters={filters} />
       </td>
-      <td>
-        {' '}
+      <td style={textColumnStyle(SCOPE_MAX_CHARS)}>
         <HighlightText filters={filters} text={testingScope(test)} />
       </td>
       <td
-        className={overflowActive ? `descr-column` : ''}
+        style={textColumnStyle(DESCRIPTION_MAX_CHARS)}
+        className={overflowActive ? 'descr-column' : ''}
         onClick={(event) => {
           if (overflowActive) {
             let selection = window.getSelection()?.toString();
