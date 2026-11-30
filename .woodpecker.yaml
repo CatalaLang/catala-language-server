@@ -72,9 +72,9 @@ steps:
   - name: Upload failure screenshots
     depends_on: Run tests
     when:
-      - status: [ failure ]
-        event: [ pull_request ]
-      - event: [ pull_request_closed ]
+      - status: [failure]
+        event: [pull_request]
+      - event: [pull_request_closed]
     failure: ignore
     image: docker.io/woodpeckerci/plugin-surge-preview
     settings:

@@ -2,15 +2,9 @@ import { Fragment, type ReactElement } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { OpenGUI, OpenTextEditor, RunIcon } from './buttons';
-import {
-  isGui,
-  testDescription,
-  testFileName,
-  testingScope,
-  testTitle,
-} from './testUtils';
+import { isGui, testDescription, testingScope, testTitle } from './testUtils';
 import type { CardGridArg, TestItemArg, TestMacro } from './types';
-import { SeparationLine, TestDate, TestStateIcon } from './widgets';
+import { SeparationLine, TestDate, TestPath, TestStateIcon } from './widgets';
 import { HighlightText } from '../shared/Highlight';
 
 /**
@@ -33,8 +27,8 @@ function TestItem({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
         >
           <HighlightText filters={filters} text={testTitle(test)} />
         </b>
-        <span className="test-file" title={test.filename}>
-          {testFileName(test)}
+        <span className="test-file">
+          <TestPath vscode={vscode} test={test} filters={filters} />
         </span>
       </div>
       <span

@@ -5,7 +5,7 @@ import type { Step } from 'react-joyride';
 import { FilterPins, type Filter } from '../FilterPin';
 import { placeChapters, type PlacedChapter } from '../shared/Tutorial';
 import type { ListedTest } from '../generated/catala_types';
-import { TestState } from './types';
+import type { TestState } from './types';
 import { TestStateIcon } from './widgets';
 
 // The guided tour of the 'debug all tests' panel.
