@@ -351,6 +351,13 @@ let rec traverse_typ (tctx : traversal_ctxt) ((typ, pos) : naked_typ * Pos.t) m
   | TLit _lit -> PMap.add pos (Literal (typ, pos)) m
   | TForAll _ | TVar _ | TClosureEnv | TError | TAbstract _ -> m
 
+(* Local variables are keyed on their Bindlib uid, so that a binder and its
+   usages match. [id] stays [None]: it is reserved for [ScopeVar.id]s. *)
+let local_var_jump (var : _ Bindlib.var) (typ : typ) : jump =
+  let name = Bindlib.name_of var in
+  let hash = Hashtbl.hash (`Local_var, Bindlib.uid_of var) in
+  { name; hash; typ; id = None }
+
 let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
   let open Shared_ast in
   let open Catala_utils in
@@ -412,20 +419,11 @@ let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
       let acc =
         List.fold_left
           (fun acc (var, pos, typ) ->
-            let name =
-              Bindlib.name_of var ^ string_of_int (Bindlib.uid_of var)
-            in
-            let hash = Hashtbl.hash name in
-            let var = Definition { name; hash; typ; id = None } in
-            PMap.add pos var acc)
+            PMap.add pos (Definition (local_var_jump var typ)) acc)
           acc xs_info
       in
       f bnd_ctx body acc
-    | EVar var ->
-      let name = Bindlib.name_of var in
-      let hash = Hashtbl.hash name in
-      let var = Usage { name; hash; typ; id = Some (Bindlib.uid_of var) } in
-      PMap.add pos var acc
+    | EVar var -> PMap.add pos (Usage (local_var_jump var typ)) acc
     | EMatch { name = _; e; cases } ->
       let acc = f bnd_ctx e acc in
       EnumConstructor.Map.fold
