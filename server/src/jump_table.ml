@@ -296,7 +296,7 @@ let populate_scopecall (tctx : traversal_ctxt) pos scope args acc f =
       let hash = hash_info (module ScopeVar) scope_var in
       let var = Definition { name; hash; typ; id = None } in
       let acc = PMap.add def_pos var acc in
-      f e acc)
+      f scope_var e acc)
     args acc
 
 let rec traverse_typ (tctx : traversal_ctxt) ((typ, pos) : naked_typ * Pos.t) m
@@ -351,9 +351,31 @@ let rec traverse_typ (tctx : traversal_ctxt) ((typ, pos) : naked_typ * Pos.t) m
   | TLit _lit -> PMap.add pos (Literal (typ, pos)) m
   | TForAll _ | TVar _ | TClosureEnv | TError | TAbstract _ -> m
 
-let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
+(* Local variables are keyed on their Bindlib uid, so that a binder and its
+   usages match. [id] stays [None]: it is reserved for [ScopeVar.id]s. *)
+let local_var_jump (var : _ Bindlib.var) (typ : typ) : jump =
+  let name = Bindlib.name_of var in
+  let hash = Hashtbl.hash (`Local_var, Bindlib.uid_of var) in
+  { name; hash; typ; id = None }
+
+(* [rule_params]: where each rule defining [e] writes its parameters (the [x]
+   in [definition v of x]), per variable defined. *)
+let traverse_expr
+    ?(rule_params = ScopeVar.Map.empty)
+    (tctx : traversal_ctxt)
+    (e : (scopelang, typed) gexpr)
+    m =
   let open Shared_ast in
   let open Catala_utils in
+  (* Parameters of a scope variable are keyed on their declaration, so that all
+     the definitions of the variable, in any scope, share the same [x]. *)
+  let param_keys = Hashtbl.create 7 in
+  let local_var_jump var typ =
+    let jump = local_var_jump var typ in
+    match Hashtbl.find_opt param_keys (Bindlib.uid_of var) with
+    | Some hash -> { jump with hash }
+    | None -> jump
+  in
   let rec f (bnd_ctx : Bindlib.ctxt) (e : (scopelang, typed) gexpr) acc =
     let (Typed { pos; ty = typ }) = Mark.get e in
 
@@ -412,20 +434,11 @@ let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
       let acc =
         List.fold_left
           (fun acc (var, pos, typ) ->
-            let name =
-              Bindlib.name_of var ^ string_of_int (Bindlib.uid_of var)
-            in
-            let hash = Hashtbl.hash name in
-            let var = Definition { name; hash; typ; id = None } in
-            PMap.add pos var acc)
+            PMap.add pos (Definition (local_var_jump var typ)) acc)
           acc xs_info
       in
       f bnd_ctx body acc
-    | EVar var ->
-      let name = Bindlib.name_of var in
-      let hash = Hashtbl.hash name in
-      let var = Usage { name; hash; typ; id = Some (Bindlib.uid_of var) } in
-      PMap.add pos var acc
+    | EVar var -> PMap.add pos (Usage (local_var_jump var typ)) acc
     | EMatch { name = _; e; cases } ->
       let acc = f bnd_ctx e acc in
       EnumConstructor.Map.fold
@@ -436,18 +449,57 @@ let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
           PMap.add pos var acc |> f bnd_ctx e)
         cases acc
     | EScopeCall { scope; args } ->
-      populate_scopecall tctx pos scope args acc (f bnd_ctx)
+      populate_scopecall tctx pos scope args acc (fun _ -> f bnd_ctx)
     | EApp _ -> Expr.shallow_fold (f bnd_ctx) e acc
     | EEmpty | EIfThenElse _ | EArray _ | EAppOp _ | ETuple _ | ETupleAccess _
     | EFatalError _ | EPureDefault _ | EErrorOnEmpty _ | EPos _ | EAssert _
     | EBad ->
       Expr.shallow_fold (f bnd_ctx) e acc
   in
-  f Bindlib.empty_ctxt e m
+  (* Traverse the definition [e] of a variable, given its rules' parameter
+     positions. *)
+  let def rule_params e m =
+    match Mark.remove e with
+    | EAbs { binder; pos; tys } when not (List.mem Pos.void pos) ->
+      (* Each parameter is defined in the declaration ([pos]); the [x] of each
+         rule is another occurrence of it. *)
+      let xs, body, bnd_ctx = Bindlib.unmbind_in Bindlib.empty_ctxt binder in
+      let xs = Array.to_list xs in
+      (* Key the parameters on their declaration, before traversing the body. *)
+      List.iter2
+        (fun x p ->
+          Hashtbl.replace param_keys (Bindlib.uid_of x)
+            (Hashtbl.hash (`Param, p)))
+        xs pos;
+      let jumps = List.map2 local_var_jump xs tys in
+      let add kind m p j = PMap.add p (kind j) m in
+      let m = List.fold_left2 (add (fun j -> Definition j)) m pos jumps in
+      let m =
+        List.fold_left
+          (fun m ps -> List.fold_left2 (add (fun j -> Usage j)) m ps jumps)
+          m rule_params
+      in
+      f bnd_ctx body m
+    | _ -> f Bindlib.empty_ctxt e m
+  in
+  let params v =
+    ScopeVar.Map.find_opt v rule_params
+    |> Option.fold ~none:[] ~some:RuleName.Map.values
+  in
+  match Mark.remove e with
+  | EScopeCall { scope; args } ->
+    (* Sub-scope: each argument defines one input. *)
+    let (Typed { pos; _ }) = Mark.get e in
+    populate_scopecall tctx pos scope args m (fun v -> def (params v))
+  | _ ->
+    (* Scope variable: [rule_params] has one entry, for the variable itself. *)
+    def
+      (List.concat_map RuleName.Map.values (ScopeVar.Map.values rule_params))
+      e m
 
 let traverse_scope_def tctx (rule : typed rule) m : PMap.acc =
   match rule with
-  | ScopeVarDefinition { var; typ; io = _; e } ->
+  | ScopeVarDefinition { var; typ; io = _; e; rule_params } ->
     let var, pos_l = var in
     let name = ScopeVar.to_string var in
     let hash = hash_info (module ScopeVar) var in
@@ -455,7 +507,7 @@ let traverse_scope_def tctx (rule : typed rule) m : PMap.acc =
     let var = Definition { name; hash; typ; id } in
     let m = List.fold_right (fun p -> PMap.add p var) pos_l m in
     let m = traverse_typ tctx typ m in
-    traverse_expr tctx e m
+    traverse_expr ~rule_params tctx e m
   | Assertion e -> traverse_expr tctx e.e m
 
 let traverse_scope_sig tctx (scope : _ scope_decl) m : PMap.acc =
