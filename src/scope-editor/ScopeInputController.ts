@@ -66,8 +66,7 @@ export class ScopeInputController {
           const generatedTest: TestGenerateResults = await generate(
             scope,
             file,
-            true,
-            false
+            { kind: 'RunWith' }
           );
           if (generatedTest.kind == 'Error')
             throw new Error(

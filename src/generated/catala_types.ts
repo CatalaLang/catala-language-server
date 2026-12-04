@@ -28,6 +28,7 @@ export type Typ =
 | { kind: 'TOption'; value: Typ }
 | { kind: 'TArray'; value: Typ }
 | { kind: 'TArrow'; value: [Typ[], Typ] }
+| { kind: 'TScopeCall'; value: ScopeCallDeclaration }
 | { kind: 'TUnset' }
 
 export type EnumDeclaration = {
@@ -44,6 +45,11 @@ export type StructDeclaration = {
 export type ScopeInput = {
   typ: Typ;
   is_context: boolean;
+}
+
+export type ScopeCallDeclaration = {
+  scope_name: string;
+  inputs: Map<string, ScopeInput>;
 }
 
 export type ScopeDef = {
@@ -85,6 +91,7 @@ export type RuntimeValueRaw =
 | { kind: 'Enum'; value: [EnumDeclaration, [string, Option<RuntimeValue>]] }
 | { kind: 'Struct'; value: [StructDeclaration, Map<string, RuntimeValue>] }
 | { kind: 'Array'; value: RuntimeValue[] }
+| { kind: 'ScopeCall'; value: [ScopeCallDeclaration, Map<string, RuntimeValue>] }
 | { kind: 'Unset' }
 | { kind: 'NotOverridden' }
 | { kind: 'Empty' }
@@ -414,6 +421,10 @@ export type EntrypointParamKind =
 | { kind: 'NoInputScope' }
 | { kind: 'InputScope' }
 
+export type Editor =
+| { kind: 'TestEditor' }
+| { kind: 'RunWith' }
+
 export type EntrypointsParams = {
   only?: EntrypointParamKind[];
   path?: string;
@@ -449,6 +460,8 @@ export function writeTyp(x: Typ, context: any = x): any {
       return ['TArray', writeTyp(x.value, x)]
     case 'TArrow':
       return ['TArrow', ((x, context) => [_atd_write_array(writeTyp)(x[0], x), writeTyp(x[1], x)])(x.value, x)]
+    case 'TScopeCall':
+      return ['TScopeCall', writeScopeCallDeclaration(x.value, x)]
     case 'TUnset':
       return 'TUnset'
   }
@@ -493,6 +506,8 @@ export function readTyp(x: any, context: any = x): Typ {
         return { kind: 'TArray', value: readTyp(x[1], x) }
       case 'TArrow':
         return { kind: 'TArrow', value: ((x, context): [Typ[], Typ] => { _atd_check_json_tuple(2, x, context); return [_atd_read_array(readTyp)(x[0], x), readTyp(x[1], x)] })(x[1], x) }
+      case 'TScopeCall':
+        return { kind: 'TScopeCall', value: readScopeCallDeclaration(x[1], x) }
       default:
         _atd_bad_json('Typ', x, context)
         throw new Error('impossible')
@@ -541,6 +556,20 @@ export function readScopeInput(x: any, context: any = x): ScopeInput {
   return {
     typ: _atd_read_required_field('ScopeInput', 'typ', readTyp, x['typ'], x),
     is_context: _atd_read_required_field('ScopeInput', 'is_context', _atd_read_bool, x['is_context'], x),
+  };
+}
+
+export function writeScopeCallDeclaration(x: ScopeCallDeclaration, context: any = x): any {
+  return {
+    'scope_name': _atd_write_required_field('ScopeCallDeclaration', 'scope_name', _atd_write_string, x.scope_name, x),
+    'inputs': _atd_write_required_field('ScopeCallDeclaration', 'inputs', _atd_write_assoc_map_to_object(writeScopeInput), x.inputs, x),
+  };
+}
+
+export function readScopeCallDeclaration(x: any, context: any = x): ScopeCallDeclaration {
+  return {
+    scope_name: _atd_read_required_field('ScopeCallDeclaration', 'scope_name', _atd_read_string, x['scope_name'], x),
+    inputs: _atd_read_required_field('ScopeCallDeclaration', 'inputs', _atd_read_assoc_object_into_map(readScopeInput), x['inputs'], x),
   };
 }
 
@@ -638,6 +667,8 @@ export function writeRuntimeValueRaw(x: RuntimeValueRaw, context: any = x): any 
       return ['Struct', ((x, context) => [writeStructDeclaration(x[0], x), _atd_write_assoc_map_to_object(writeRuntimeValue)(x[1], x)])(x.value, x)]
     case 'Array':
       return ['Array', _atd_write_array(writeRuntimeValue)(x.value, x)]
+    case 'ScopeCall':
+      return ['ScopeCall', ((x, context) => [writeScopeCallDeclaration(x[0], x), _atd_write_assoc_map_to_object(writeRuntimeValue)(x[1], x)])(x.value, x)]
     case 'Unset':
       return 'Unset'
     case 'NotOverridden':
@@ -682,6 +713,8 @@ export function readRuntimeValueRaw(x: any, context: any = x): RuntimeValueRaw {
         return { kind: 'Struct', value: ((x, context): [StructDeclaration, Map<string, RuntimeValue>] => { _atd_check_json_tuple(2, x, context); return [readStructDeclaration(x[0], x), _atd_read_assoc_object_into_map(readRuntimeValue)(x[1], x)] })(x[1], x) }
       case 'Array':
         return { kind: 'Array', value: _atd_read_array(readRuntimeValue)(x[1], x) }
+      case 'ScopeCall':
+        return { kind: 'ScopeCall', value: ((x, context): [ScopeCallDeclaration, Map<string, RuntimeValue>] => { _atd_check_json_tuple(2, x, context); return [readScopeCallDeclaration(x[0], x), _atd_read_assoc_object_into_map(readRuntimeValue)(x[1], x)] })(x[1], x) }
       default:
         _atd_bad_json('RuntimeValueRaw', x, context)
         throw new Error('impossible')
@@ -1876,6 +1909,27 @@ export function readEntrypointParamKind(x: any, context: any = x): EntrypointPar
       return { kind: 'InputScope' }
     default:
       _atd_bad_json('EntrypointParamKind', x, context)
+      throw new Error('impossible')
+  }
+}
+
+export function writeEditor(x: Editor, context: any = x): any {
+  switch (x.kind) {
+    case 'TestEditor':
+      return 'TestEditor'
+    case 'RunWith':
+      return 'RunWith'
+  }
+}
+
+export function readEditor(x: any, context: any = x): Editor {
+  switch (x) {
+    case 'TestEditor':
+      return { kind: 'TestEditor' }
+    case 'RunWith':
+      return { kind: 'RunWith' }
+    default:
+      _atd_bad_json('Editor', x, context)
       throw new Error('impossible')
   }
 }

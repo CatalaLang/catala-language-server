@@ -1,0 +1,4 @@
+(test
+ (name testui_types_test)
+ (package catala-lsp)
+ (libraries testui_types catala.catala_utils catala.shared_ast tezt))

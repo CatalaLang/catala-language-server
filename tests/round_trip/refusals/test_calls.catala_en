@@ -1,0 +1,16 @@
+> Using Calls
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = "Sets a context variable of the called scope"]
+declaration scope Uses_k:
+  output uses scope Calls.Uses
+```
+
+```catala
+scope Uses_k:
+  definition uses.s equals output of Calls.Sub with { -- x: 1 -- k: 2 }
+  assertion (uses.z = 3)
+```

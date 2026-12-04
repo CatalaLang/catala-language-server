@@ -1,0 +1,4 @@
+(library
+ (name testui_types)
+ (public_name catala-lsp.testui_types)
+ (libraries catala.catala_utils catala.shared_ast))

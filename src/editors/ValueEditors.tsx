@@ -21,6 +21,7 @@ import type {
   Diff,
 } from '../generated/catala_types';
 import { ArrayEditor } from './ArrayEditor';
+import { ScopeCallEditor } from './ScopeCallEditor';
 import { assertUnreachable } from '../shared/util';
 import { Combobox } from './Combobox';
 import { CompositeEditor } from './CompositeEditor';
@@ -266,6 +267,18 @@ export default function ValueEditor(props: Props): ReactElement {
       );
       break;
     }
+    case 'TScopeCall':
+      editor = (
+        <ScopeCallEditor
+          declaration={typ.value}
+          valueDef={valueDef}
+          onValueChange={handleValueChange}
+          editorHook={editorHook}
+          currentPath={currentPath}
+          editable={editable}
+        />
+      );
+      break;
     case 'TTuple':
       editor = <i>Unimplemented Tuple type</i>;
       break;

@@ -170,6 +170,10 @@ function typeContainsArray(typ: Typ): boolean {
       return true;
     case 'TStruct':
       return Array.from(typ.value.fields.values()).some(typeContainsArray);
+    case 'TScopeCall':
+      return Array.from(typ.value.inputs.values()).some((i) =>
+        typeContainsArray(i.typ)
+      );
     case 'TEnum':
       return enumPayloadContainsArray(typ.value);
     case 'TOption':
@@ -248,6 +252,13 @@ function getArrayElementStrategy(elementType: Typ): FieldRenderStrategy {
         reason: `Array element struct "${elementType.value.struct_name}" is not flattenable`,
       };
 
+    case 'TScopeCall':
+      // Context variables need their override toggle: tree view only.
+      return {
+        kind: 'unsupported',
+        reason: `Array of calls to "${elementType.value.scope_name}"`,
+      };
+
     case 'TEnum':
       // Enums with nested payloads (struct, array, etc.) can't be rendered
       // in a simple sub-table cell
@@ -297,6 +308,13 @@ function getFieldRenderStrategy(fieldType: Typ): FieldRenderStrategy {
       return {
         kind: 'unsupported',
         reason: `Nested struct "${fieldType.value.struct_name}" is not flattenable`,
+      };
+
+    case 'TScopeCall':
+      // Context variables need their override toggle: tree view only.
+      return {
+        kind: 'unsupported',
+        reason: `Call to "${fieldType.value.scope_name}"`,
       };
 
     case 'TEnum':
