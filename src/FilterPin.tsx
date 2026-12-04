@@ -35,7 +35,7 @@ export function FilterPins({
     setFilters((old) => old.filter((current) => current.filter !== toRemove));
   };
   return (
-    <div id="filter-pins" style={pinsStyle}>
+    <div className="filter-pins" style={pinsStyle}>
       {filters.map((filter) => (
         <span
           id={`${filter.option}-${filter.filter}`}

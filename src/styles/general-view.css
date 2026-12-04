@@ -1,36 +1,632 @@
-.test-item {
-  border: solid 0.2em;
-  border-radius: 0.5em;
+/* Overview of the tests ("All tests"); `--ov-*` are its own variables.
+   The colours come from the theme of VS Code, so that the page follows a
+   light, a dark or a high contrast theme; a literal colour is only ever the
+   fallback of a variable a theme may leave unset. */
+.test-overview {
+  /* Drawn from the text colour rather than from a border colour of the theme:
+     those are often a shade away from the background, or not set at all, and
+     an outlined button needs its outline. High contrast themes name theirs. */
+  --ov-border: var(
+    --vscode-contrastBorder,
+    color-mix(in srgb, var(--vscode-foreground) 16%, transparent)
+  );
+  --ov-surface: var(
+    --vscode-editorWidget-background,
+    var(--vscode-editor-background)
+  );
+  --ov-muted: var(--vscode-descriptionForeground);
+  --ov-hover: var(
+    --vscode-toolbar-hoverBackground,
+    var(--vscode-list-hoverBackground)
+  );
+  --ov-passed: var(--vscode-testing-iconPassed, #73c991);
+  --ov-failed: var(--vscode-testing-iconFailed, #f14c4c);
+  --ov-radius: 8px;
+  --ov-radius-control: 6px;
+
   display: flex;
   flex-direction: column;
-  gap: 4em;
-  padding: 2em 1em 2em 1em;
-  /* overflow-x: auto; */
-  /* remplit la hauteur de la cellule Grid → toutes les cartes d'une rangée ont la même hauteur */
-  height: 100%;
+  gap: 16px;
   box-sizing: border-box;
+  max-width: 1400px;
+  margin: 0 auto;
+  /* room at the bottom for the floating help button */
+  padding: 8px 4px 56px;
+  font-size: var(--vscode-font-size, 13px);
+  line-height: 1.4;
 }
 
-.test-item .test-item-header {
+/* The default green and red of the test states are those of the dark themes,
+   too pale to be read as text on a light background: darkened with the text
+   colour. */
+.vscode-light .test-overview {
+  --ov-passed: color-mix(
+    in srgb,
+    var(--vscode-testing-iconPassed, #73c991) 45%,
+    var(--vscode-foreground)
+  );
+  --ov-failed: color-mix(
+    in srgb,
+    var(--vscode-testing-iconFailed, #f14c4c) 70%,
+    var(--vscode-foreground)
+  );
+}
+
+/* Header: title and count on the left, actions on the right */
+
+.test-overview-header {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
-.test-item .test-item-header .test-file {
-  font-size: 2em;
+.test-overview .test-overview-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.tests-shown {
+  color: var(--ov-muted);
+  font-size: 12px;
+}
+
+.tests-button {
+  display: flex;
+  gap: 8px;
   margin-left: auto;
-  min-width: 0;
+}
+
+/* Section titles further down: a scope, "Other tests" */
+.test-overview h1,
+.test-overview h2 {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.test-item .test-item-header .test-title {
-  font-size: 2em;
+.test-overview h3 {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: normal;
+  color: var(--ov-muted);
+}
+
+/* Buttons. Outlined by default; `primary` is the one action of the page that
+   carries the accent colour of the theme. */
+
+.test-overview .vscode-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid var(--ov-border);
+  border-radius: var(--ov-radius-control);
+  background-color: transparent;
+  color: var(--vscode-foreground);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 80ms ease-out;
+}
+
+.test-overview .vscode-button:hover {
+  background-color: var(--ov-hover);
+}
+
+.test-overview .vscode-button.primary {
+  border-color: var(--vscode-button-border, transparent);
+  background-color: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.test-overview .vscode-button.primary:hover {
+  background-color: var(--vscode-button-hoverBackground);
+}
+
+/* Tiles: total, passed, failed */
+
+.test-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.test-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--ov-border);
+  border-radius: var(--ov-radius);
+  background-color: var(--ov-surface);
+  color: var(--ov-muted);
+  font-size: 12px;
+}
+
+.test-stat b {
+  color: var(--vscode-foreground);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.test-stat.passed b {
+  color: var(--ov-passed);
+}
+
+.test-stat.failed b {
+  color: var(--ov-failed);
+}
+
+/* Filters: the search on its own row, the scopes below it, then the GUI
+   checkbox facing the reset. The markup lists them in another order, which
+   the grid areas put right. */
+
+.box-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'search search'
+    'scopes scopes'
+    'gui reset';
+  align-items: center;
+  gap: 10px 16px;
+}
+
+/* Titles that say nothing the controls do not: out of sight, still read by a
+   screen reader. The panel's title, and the display one (its two buttons say
+   it all). */
+.filter-title h2,
+.select-test-print h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.filter-title {
+  grid-area: reset;
+  justify-self: end;
+}
+
+.filter-gui {
+  grid-area: gui;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ov-muted);
+  font-size: 12px;
+}
+
+.filter-gui input {
+  margin: 0;
+  accent-color: var(--vscode-button-background);
+}
+
+.filter-search {
+  grid-area: search;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.search-bar {
+  width: 100%;
+  border-radius: var(--ov-radius-control);
+}
+
+.box-filter .pins {
+  grid-area: scopes;
+  /* about three rows of scopes, then it scrolls */
+  max-height: 92px;
+  overflow-y: auto;
+}
+
+.pins-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scope-title {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 10px;
+  border: 1px solid var(--ov-border);
+  /* a pill on one line, still a rounded box when a long scope wraps */
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--vscode-foreground);
+  font-size: 12px;
   overflow-wrap: anywhere;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 80ms ease-out;
+}
+
+.scope-title:hover {
+  background-color: var(--ov-hover);
+}
+
+.scope-title.selected-filter {
+  border-color: var(--vscode-button-background);
+  background-color: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.scope-title.selected-filter:hover {
+  background-color: var(--vscode-button-hoverBackground);
+}
+
+.no-scope {
+  color: var(--ov-muted);
+  font-size: 12px;
+}
+
+.test-overview .vscode-button.reset-filters {
+  padding: 4px 8px;
+  border-color: transparent;
+  color: var(--ov-muted);
+  font-size: 12px;
+}
+
+.test-overview .vscode-button.reset-filters:hover {
+  color: var(--vscode-foreground);
+}
+
+/* Display mode and reload */
+
+.select-test-print {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .box-filter {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'search search'
+      'scopes scopes'
+      'display reload'
+      'gui reset';
+  }
+}
+
+.display-mode {
+  display: inline-flex;
+  border: 1px solid var(--ov-border);
+  border-radius: var(--ov-radius-control);
+  overflow: hidden;
+}
+
+.pp-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  color: var(--ov-muted);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 80ms ease-out;
+}
+
+.pp-button + .pp-button {
+  border-left: 1px solid var(--ov-border);
+}
+
+.pp-button:hover {
+  background-color: var(--ov-hover);
+}
+
+.pp-button.selected {
+  background-color: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+}
+
+/* Icon buttons: reload, open, run. The attribute selector outweighs
+   codicon.css's rule, loaded after this file. */
+.select-test-print .refresh-box,
+.test-overview .run-icon[class*='codicon-'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--ov-border);
+  border-radius: var(--ov-radius-control);
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 80ms ease-out;
+}
+
+.select-test-print .refresh-box:hover,
+.test-overview .run-icon:hover {
+  background-color: var(--ov-hover);
+}
+
+.select-test-print .refresh-box {
+  margin-left: auto;
+  border-color: transparent;
+}
+
+.test-overview .run-icon {
+  color: var(--ov-passed);
+}
+
+/* State of a test, on a card and in the list. The background is the colour of
+   the text, thinned out: it follows the state without naming it twice. */
+
+.test-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  /* as wide whatever the state: a test that starts running moves nothing */
+  min-width: 8em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+  color: var(--ov-muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.test-state.passed {
+  color: var(--ov-passed);
+}
+
+.test-state.failed {
+  color: var(--ov-failed);
+}
+
+.test-overview .test-state .codicon[class*='codicon-'],
+.test-overview .test-date .codicon[class*='codicon-'] {
+  font-size: 12px;
+}
+
+/* In the list the column header names the state: only the icon is drawn. The
+   label, a bare text node, stays in the markup for screen readers. */
+.test-list .test-state {
+  min-width: 0;
+  padding: 0;
+  background-color: transparent;
+  font-size: 0;
+  gap: 0;
+}
+
+.test-overview .test-list .test-state .codicon[class*='codicon-'] {
+  font-size: 16px;
+}
+
+/* Card grid */
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 12px;
+}
+
+/* A scope on the left, its cards on the right */
+.scope-grid {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr);
+  gap: 20px 24px;
+}
+
+.scope-grid h2 {
+  margin: 0;
+}
+
+/* Too narrow for two columns: the scope goes above its cards */
+@media (max-width: 640px) {
+  .scope-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.card-cell {
+  min-width: 0;
+}
+
+.test-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  /* fills the grid cell: the cards of a row are as tall as each other */
+  height: 100%;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--ov-border);
+  border-radius: var(--ov-radius);
+  background-color: var(--ov-surface);
+  transition: border-color 80ms ease-out;
+}
+
+.test-item:hover {
+  border-color: var(--vscode-focusBorder);
+}
+
+/* Title and state on the first row, the file below them */
+.test-item .test-item-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.test-item .test-title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.test-item .test-file {
+  grid-column: 1 / -1;
+  min-width: 0;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+  /* one line: the tooltip of the link gives the whole path */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.test-item .test-file a,
+.test-list .path-column a {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+
+.test-item .test-file a:hover,
+.test-list .path-column a:hover {
+  color: var(--vscode-textLink-activeForeground);
+  text-decoration: underline;
 }
 
 .test-descr {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Two lines at most on a card; the list shows the whole of it */
+.test-item .test-descr {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--ov-muted);
+  font-size: 12px;
+}
+
+.test-item .test-descr:empty {
+  display: none;
+}
+
+.separation-line {
+  border-top: 1px solid var(--ov-border);
+}
+
+/* Pushes the line, and the footer after it, to the bottom: on cards of the
+   same height they sit at the same level. */
+.test-item .separation-line {
+  margin-top: auto;
+}
+
+.test-item .footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* `anywhere` and not `break-word`: only `anywhere` lowers the min-content
+   size of a flex item, without which a long date pushes the icons out. */
+.test-item .test-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  color: var(--ov-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* List */
+
+.test-list {
+  /* Maximum width of each text column: a longer text wraps instead of
+     widening the table */
+  --ov-title-max-width: 30ch;
+  --ov-scope-max-width: 30ch;
+  --ov-description-max-width: 60ch;
+
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.test-list th,
+.test-list td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ov-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.test-list thead th,
+.test-list thead td {
+  color: var(--ov-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.test-list tbody tr:hover {
+  background-color: var(--vscode-list-hoverBackground);
+}
+
+/* `anywhere` also breaks a word longer than the column */
+.test-list .title-column,
+.test-list .scope-column,
+.test-list .description-column {
+  overflow-wrap: anywhere;
+}
+
+/* The minimum width: `anywhere` would otherwise let the table squeeze the
+   title and the scope down to a letter per line */
+.test-list .title-column {
+  min-width: 12ch;
+  max-width: var(--ov-title-max-width);
+}
+
+.test-list .scope-column {
+  min-width: 12ch;
+  max-width: var(--ov-scope-max-width);
+}
+
+.test-list .description-column {
+  max-width: var(--ov-description-max-width);
+}
+
+.test-list .date-column,
+.test-list .state-column {
+  text-align: center;
+}
+
+/* The file column: it tells where the test lives in the project, so it stays
+   readable without taking the room of the others. */
+.test-list .path-column {
+  max-width: 48ch;
+  overflow-wrap: anywhere;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: 12px;
+  font-weight: normal;
+}
+
+/* With room to spare, a usual file name and the date each hold on one line.
+   A narrow panel keeps wrapping them, so that the table never overflows. */
+@media (min-width: 1100px) {
+  .test-list .path-column {
+    min-width: min(40ch, 30vw);
+  }
+
+  .test-list .date-column {
+    white-space: nowrap;
+  }
 }
 
 .test-list .test-descr-hidden {
@@ -39,281 +635,43 @@
   overflow-y: hidden;
 }
 
-/* Colonne du fichier. Elle remplace l'ancien numéro de test : on y lit
-   l'emplacement du test dans le projet, donc elle doit rester lisible sans
-   manger la place des autres colonnes. `anywhere` autorise la coupure sur les
-   séparateurs, et la largeur maximale empêche une arborescence profonde
-   d'écraser le reste du tableau. */
-.test-list .path-column {
-  max-width: 20em;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-
-.test-list td.descr-column {
-  cursor: pointer;
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-}
-
-.test-list td.descr-column .codicon {
-  margin-left: auto;
-}
-
-.test-item .test-descr {
-  font-size: 1.7em;
-}
-
-.separation-line {
-  border: 0.2em solid;
-}
-
-/* Pousse la ligne de séparation (et donc le footer qui suit) vers le bas :
-   comme les cartes ont la même hauteur, séparation + footer sont toujours
-   à la même hauteur d'une carte à l'autre. */
-.test-item .separation-line {
-  margin-top: auto;
-}
-
-/* `anywhere` et pas `break-word` : les enfants du footer sont des éléments
-   flex, et seul `anywhere` réduit leur taille min-content. Sans ça une date
-   longue refuse de se couper et pousse les icônes hors de la carte. */
-.test-item .footer {
-  display: flex;
-  gap: 0.7em;
-  align-items: center;
-  font-size: 2em;
-  overflow-wrap: anywhere;
-}
-
-.test-item .footer .run-icon {
-  margin-left: auto;
-  font-size: 1.5em;
-}
-
-.run-icon {
-  border-radius: 15%;
-  font-size: 2em;
-  color: green;
-  transition: background-color 50ms ease-in-out;
-}
-
-.run-icon:hover {
-  cursor: pointer;
-  background-color: var(--vscode-list-hoverBackground);
-}
-
-.select-test-print .refresh-box {
-  cursor: pointer;
-  margin-left: auto;
-  padding: 0.2em 0.2em 0em 0.2em;
-  border-radius: 15%;
-  transition: background-color 50ms ease-in-out;
-}
-
-.select-test-print .refresh-box:hover {
-  background-color: var(--vscode-list-hoverBackground);
-}
-
-.select-test-print .refresh.codicon {
-  font-size: 2em;
-}
-
-.select-test-print {
-  display: flex;
-  align-items: center;
-  gap: 2em;
-}
-
-.pp-button {
-  display: flex;
-  align-items: center;
-  gap: 1em;
-  font-size: 1.2em;
-  padding: 0.5em;
-  border: 1px solid;
-}
-
-.pp-button.selected {
-  background-color: var(--vscode-list-hoverBackground);
-}
-
-.pp-button:hover {
-  cursor: pointer;
-  background-color: var(--vscode-list-hoverBackground);
-}
-
-.test-list {
-  border-collapse: collapse;
-  font-family: sans-serif;
-  font-size: 1em;
-  letter-spacing: 1px;
-  overflow-x: auto;
-}
-
-.test-list thead {
-  background-color: var(--vscode-editor-background);
-}
-
-.test-list th,
-.test-list td {
-  padding: 8px 10px;
-}
-
-.test-list td:last-of-type {
-  text-align: center;
-}
-
-.test-list tbody > tr:nth-of-type(even) {
-  background-color: var(--vscode-list-hoverBackground);
-}
-
-/* Filter */
-
-.box-filter {
+/* The cell stays a table cell, so that its bottom border lines up with the
+   rest of the row: the chevron is placed over its right padding. */
+.test-list .description-column.expandable {
   position: relative;
-  display: flex;
-  flex-direction: row;
-  gap: 1.5em;
-  background-color: var(--vscode-list-hoverBackground);
-  align-items: center;
-  padding: 0.8em;
+  padding-right: 32px;
+  cursor: pointer;
 }
 
-.filter-title {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.8em;
+.test-list .description-column.expandable .codicon {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
 }
 
-.reset-filters {
-  display: inline-flex;
-  gap: 0.4em;
-  white-space: nowrap;
-}
-
-.search-bar {
-  margin-left: auto;
-  align-self: center;
-  zoom: 1.4;
-  max-width: 100%;
-}
+/* No test */
 
 .no-tests {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 2.2em;
-  color: var(--vscode-input-placeholderForeground);
+  gap: 12px;
+  padding: 48px 16px;
+  border: 1px dashed var(--ov-border);
+  border-radius: var(--ov-radius);
+  color: var(--ov-muted);
+  text-align: center;
 }
 
 .info-text {
-  font-size: 1em;
-  text-align: center;
+  color: var(--vscode-foreground);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .help-text {
-  font-size: 0.8em;
-  text-align: center;
-}
-
-.no-tests .info-text,
-.no-tests .help-text {
-  padding: 1em;
-}
-
-.no-scope {
-  align-items: center;
-  font-size: 2.2em;
-  color: var(--vscode-input-placeholderForeground);
-}
-
-.scope-title {
-  display: inline-block;
-  padding: 0.7em 0.2em 0.7em 0.2em;
-  color: var(--vscode-button-secondaryForeground);
-  background-color: var(--vscode-button-secondaryBackground);
-  border: 1px solid var(--vscode-button-border, transparent);
-  border-radius: 5px;
-}
-
-.selected-filter {
-  color: var(--vscode-button-foreground);
-  background-color: var(--vscode-button-background);
-  border-color: var(--vscode-button-background);
-}
-
-.scope-title:hover {
-  cursor: pointer;
-  background-color: var(--vscode-button-secondaryHoverBackground);
-}
-
-.selected-filter:hover {
-  background-color: var(--vscode-button-hoverBackground);
-}
-
-.box-filter .pins {
-  /* display: flex; */
-  height: 14em;
-  padding: 2em 0em 2em 0em;
-  /* border-box : le padding est compris dans les 14em → la box-filter ne grandit pas */
-  box-sizing: border-box;
-  overflow-y: auto;
-}
-
-.tests-button {
-  display: flex;
-  gap: 2em;
-  margin-left: auto;
-}
-
-.vscode-button {
-  padding: 0.5em 1em 0.5em 1em;
-  background-color: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.vscode-button:hover {
-  background-color: var(--vscode-button-hoverBackground);
-}
-
-/* Card grid */
-
-.scope-grid {
-  display: grid;
-  grid-template-columns: 1fr 3fr;
-  gap: 32px;
-}
-
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 32px;
-}
-
-.card-grid.scoped {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.card-cell {
-  font-size: 8px;
-}
-
-@media (max-width: 899px) {
-  .card-grid:not(.scoped) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 599px) {
-  .card-grid:not(.scoped) {
-    grid-template-columns: 1fr;
-  }
+  max-width: 60ch;
+  font-size: 12px;
 }

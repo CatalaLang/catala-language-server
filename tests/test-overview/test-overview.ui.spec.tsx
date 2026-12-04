@@ -124,7 +124,7 @@ function pin(text: string): void {
 /** The pins of the search box, by their text. */
 const pins = (text: string): HTMLElement[] =>
   Array.from(
-    document.querySelectorAll<HTMLElement>('#filter-pins > span')
+    document.querySelectorAll<HTMLElement>('.filter-pins > span')
   ).filter((e) => e.textContent == text);
 
 /** The card of the test of that title. */

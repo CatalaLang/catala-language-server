@@ -330,7 +330,7 @@ export class TestMacroController {
                 <title>Catala tests</title>
                 <style>
                     body {
-                        padding: 100px;
+                        padding: 24px 32px;
                     }
                 </style>
             </head>

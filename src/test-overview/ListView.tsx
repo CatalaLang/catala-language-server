@@ -76,14 +76,14 @@ function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
       <th className="path-column">
         <TestPath vscode={vscode} test={test} filters={filters} />
       </th>
-      <td>
-        <HighlightText filters={filters} text={testTitle(test)} />
+      <td className="title-column">
+        <HighlightText text={testTitle(test)} filters={filters} />
       </td>
-      <td>
+      <td className="scope-column">
         <HighlightText filters={filters} text={testingScope(test)} />
       </td>
       <td
-        className={overflowActive ? `descr-column` : ''}
+        className={`description-column ${overflowActive ? 'expandable' : ''}`}
         onClick={(event) => {
           if (overflowActive) {
             let selection = window.getSelection()?.toString();
@@ -106,7 +106,7 @@ function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
           />
         )}
       </td>
-      <td>
+      <td className="date-column">
         {test.last_run !== undefined ? (
           <TestDate date={test.last_run.date} />
         ) : (
@@ -116,13 +116,13 @@ function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
           />
         )}
       </td>
-      <td>
+      <td className="state-column">
         <TestStateIcon
           loading={test.loading}
           success={test.last_run?.success}
         />
       </td>
-      <td>
+      <td className="run-column">
         <RunIcon className="run-icon" onRun={() => onRun(test.test_id)} />
       </td>
     </tr>
@@ -139,37 +139,37 @@ function HeaderLine(): ReactElement {
             defaultMessage="Fichier"
           />
         </th>
-        <td>
+        <td className="title-column">
           <FormattedMessage
             id="generalTests.header.title"
             defaultMessage="Titre"
           />
         </td>
-        <td>
+        <td className="scope-column">
           <FormattedMessage
             id="generalTests.header.scope"
             defaultMessage="Champ d'application"
           />
         </td>
-        <td>
+        <td className="description-column">
           <FormattedMessage
             id="generalTests.header.description"
             defaultMessage="Description"
           />
         </td>
-        <td>
+        <td className="date-column">
           <FormattedMessage
             id="generalTests.header.lastTestDate"
             defaultMessage="Date du dernier test"
           />
         </td>
-        <td>
+        <td className="state-column">
           <FormattedMessage
             id="generalTests.header.testResult"
-            defaultMessage="Résultat du test"
+            defaultMessage="Résultat"
           />
         </td>
-        <td>
+        <td className="run-column">
           <RunIcon onRun={() => {}} />
         </td>
       </tr>

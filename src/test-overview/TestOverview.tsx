@@ -9,7 +9,7 @@ import { FilterPanel } from './Filter';
 import { matchFilter, noFilter } from './testUtils';
 import { TestsGrid } from './TestsView';
 import { useTests } from './useTests';
-import { Loading } from './widgets';
+import { Loading, TestStats } from './widgets';
 
 type TestOverviewArg = {
   vscode: WebviewApi<unknown>;
@@ -40,19 +40,24 @@ export default function TestOverview({
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          flexDirection: 'row',
-        }}
-      >
-        <FormattedMessage
-          id="generalTests.title"
-          defaultMessage="Ensemble des tests"
-          children={(msg) => <h1>{msg}</h1>}
-        />
+    <div className="test-overview">
+      <div className="test-overview-header">
+        <div>
+          <FormattedMessage
+            id="generalTests.title"
+            defaultMessage="Ensemble des tests"
+            children={(msg) => <h1>{msg}</h1>}
+          />
+          {tests !== undefined && filteredTests !== undefined && (
+            <span className="tests-shown">
+              <FormattedMessage
+                id="generalTests.shown"
+                defaultMessage="{shown} tests affichés sur {total}"
+                values={{ shown: filteredTests.length, total: tests.length }}
+              />
+            </span>
+          )}
+        </div>
         <div className="tests-button">
           <AddNewTest vscode={vscode} />
           <RunAllTests
@@ -66,6 +71,7 @@ export default function TestOverview({
           />{' '}
         </div>
       </div>
+      {tests !== undefined && <TestStats tests={tests} />}
       <FilterPanel
         scopeTests={scopeTests}
         setFilterScope={setFilterScope}
@@ -83,37 +89,39 @@ export default function TestOverview({
           defaultMessage="Affichage :"
           children={(msg) => <h3>{msg}</h3>}
         />
-        <div
-          className={`pp-button ${grid ? 'selected' : ''}`}
-          title={intl.formatMessage({
-            id: 'generalTests.tooltip.displayCard',
-            defaultMessage: 'Afficher les tests sous forme de cartes',
-          })}
-          onClick={(event) => {
-            event.preventDefault();
-            setGrid((_) => true);
-          }}
-        >
-          <span className="codicon codicon-layout" />
-          <span>
-            <FormattedMessage id="generalTests.card" defaultMessage="Carte" />
-          </span>
-        </div>
-        <div
-          className={`pp-button ${grid ? '' : 'selected'}`}
-          title={intl.formatMessage({
-            id: 'generalTests.tooltip.displayList',
-            defaultMessage: 'Afficher les tests sous forme de liste',
-          })}
-          onClick={(event) => {
-            event.preventDefault();
-            setGrid((_) => false);
-          }}
-        >
-          <span className="codicon codicon-list-unordered" />
-          <span>
-            <FormattedMessage id="generalTests.list" defaultMessage="Liste" />
-          </span>
+        <div className="display-mode">
+          <div
+            className={`pp-button ${grid ? 'selected' : ''}`}
+            title={intl.formatMessage({
+              id: 'generalTests.tooltip.displayCard',
+              defaultMessage: 'Afficher les tests sous forme de cartes',
+            })}
+            onClick={(event) => {
+              event.preventDefault();
+              setGrid((_) => true);
+            }}
+          >
+            <span className="codicon codicon-layout" />
+            <span>
+              <FormattedMessage id="generalTests.card" defaultMessage="Carte" />
+            </span>
+          </div>
+          <div
+            className={`pp-button ${grid ? '' : 'selected'}`}
+            title={intl.formatMessage({
+              id: 'generalTests.tooltip.displayList',
+              defaultMessage: 'Afficher les tests sous forme de liste',
+            })}
+            onClick={(event) => {
+              event.preventDefault();
+              setGrid((_) => false);
+            }}
+          >
+            <span className="codicon codicon-list-unordered" />
+            <span>
+              <FormattedMessage id="generalTests.list" defaultMessage="Liste" />
+            </span>
+          </div>
         </div>
         <div
           className="refresh-box"

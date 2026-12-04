@@ -2,9 +2,9 @@ import { Fragment, type ReactElement } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { RunIcon } from './buttons';
-import { testDescription, testFileName, testingScope, testTitle } from './testUtils';
+import { testDescription, testingScope, testTitle } from './testUtils';
 import type { CardGridArg, TestItemArg, TestMacro } from './types';
-import { SeparationLine, TestDate, TestStateIcon } from './widgets';
+import { SeparationLine, TestDate, TestPath, TestStateIcon } from './widgets';
 import { HighlightText } from '../shared/Highlight';
 
 /**
@@ -13,7 +13,7 @@ import { HighlightText } from '../shared/Highlight';
  * mostly items with css to render them poperly
  *
  */
-function TestItem({ test, filters, onRun }: TestItemArg): ReactElement {
+function TestItem({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
   const intl = useIntl();
   return (
     <div className="test-item">
@@ -27,31 +27,27 @@ function TestItem({ test, filters, onRun }: TestItemArg): ReactElement {
         >
           <HighlightText filters={filters} text={testTitle(test)} />
         </b>
-        <span className="test-file" title={test.filename}>
-          <HighlightText filters={filters} text={testFileName(test)} />
-        </span>
-      </div>
-      <span
-        className="test-descr"
-        title={intl.formatMessage({
-          id: 'generalTests.header.description',
-          defaultMessage: 'Description',
-        })}
-      >
-        <HighlightText filters={filters} text={testDescription(test)} />
-      </span>
-      <SeparationLine />
-      <div className="footer">
         <TestStateIcon
           loading={test.loading}
           success={test.last_run?.success}
         />
+        <span className="test-file">
+          <TestPath vscode={vscode} test={test} filters={filters} />
+        </span>
+      </div>
+      <span className="test-descr" title={testDescription(test)}>
+        <HighlightText filters={filters} text={testDescription(test)} />
+      </span>
+      <SeparationLine />
+      <div className="footer">
         <span
+          className="test-date"
           title={intl.formatMessage({
             id: 'generalTests.header.lastTestDate',
             defaultMessage: 'Date du dernier test',
           })}
         >
+          <span className="codicon codicon-history" />
           {test.last_run !== undefined ? (
             <FormattedMessage
               id="generalTests.testedOn"
@@ -75,8 +71,8 @@ export function CardGrid({
   vscode,
   tests,
   filteredScope,
-  filters,
   onRun,
+  filters,
 }: CardGridArg): ReactElement {
   let gridTests = new Map<string, TestMacro[]>();
   if (filteredScope.length != 0) {
@@ -107,8 +103,8 @@ export function CardGrid({
                   <TestItem
                     vscode={vscode}
                     test={elt}
-                    filters={filters}
                     onRun={onRun}
+                    filters={filters}
                   />
                 </div>
               ))}
@@ -125,8 +121,8 @@ export function CardGrid({
             <TestItem
               vscode={vscode}
               test={elt}
-              filters={filters}
               onRun={onRun}
+              filters={filters}
             />
           </div>
         ))}

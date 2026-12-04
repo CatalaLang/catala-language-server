@@ -21,8 +21,9 @@ export function RunAllTests({
         event.preventDefault();
         onRun();
       }}
-      className="vscode-button"
+      className="vscode-button primary"
     >
+      <span className="codicon codicon-play" />
       <FormattedMessage
         id="generalTests.runAllTests"
         defaultMessage="Lancer les tests"
@@ -52,6 +53,7 @@ export function AddNewTest({
         );
       }}
     >
+      <span className="codicon codicon-add" />
       <FormattedMessage
         id="generalTests.addTest"
         defaultMessage="Ajouter un test"

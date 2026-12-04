@@ -1,5 +1,5 @@
 import { type ReactElement } from 'react';
-import { useIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import { assertUnreachable } from '../shared/util';
 import { isGui, testMacro } from './testUtils';
@@ -56,9 +56,14 @@ export function TestStateIcon({
             id: 'generalTests.tooltip.stateSuccess',
             defaultMessage: 'Test réussi',
           })}
-          className="codicon codicon-check-all check-icon"
-          style={{ color: 'darkgreen', fontSize: '1.5em' }}
-        />
+          className="test-state passed check-icon"
+        >
+          <span className="codicon codicon-check" />
+          <FormattedMessage
+            id="generalTests.state.passed"
+            defaultMessage="Réussi"
+          />
+        </span>
       );
     case 'Failed':
       return (
@@ -67,9 +72,14 @@ export function TestStateIcon({
             id: 'generalTests.tooltip.stateFailed',
             defaultMessage: 'Test échoué',
           })}
-          className="codicon codicon-error wrong-icon"
-          style={{ color: 'darkred', fontSize: '1.5em' }}
-        />
+          className="test-state failed"
+        >
+          <span className="codicon codicon-error" />
+          <FormattedMessage
+            id="generalTests.state.failed"
+            defaultMessage="Échoué"
+          />
+        </span>
       );
     case 'Loading':
       return (
@@ -78,9 +88,14 @@ export function TestStateIcon({
             id: 'generalTests.tooltip.stateLoading',
             defaultMessage: 'Test en cours…',
           })}
-          className="codicon codicon-loading codicon-modifier-spin"
-          style={{ fontSize: '1.5em' }}
-        />
+          className="test-state"
+        >
+          <span className="codicon codicon-loading codicon-modifier-spin" />
+          <FormattedMessage
+            id="generalTests.state.running"
+            defaultMessage="En cours…"
+          />
+        </span>
       );
     case 'Unknown':
       return (
@@ -89,12 +104,53 @@ export function TestStateIcon({
             id: 'generalTests.tooltip.stateUnknown',
             defaultMessage: 'Test jamais lancé',
           })}
-          className="codicon codicon-question"
-        />
+          className="test-state"
+        >
+          <span className="codicon codicon-circle-outline" />
+          <FormattedMessage
+            id="generalTests.state.notRun"
+            defaultMessage="Non lancé"
+          />
+        </span>
       );
     default:
       return assertUnreachable(state);
   }
+}
+
+/**
+ * The tiles above the filters: how many tests there are, and how many of them
+ * passed or failed on their last run. Counted on every test, whatever the
+ * filters, so that a failure hidden by a filter still shows here.
+ */
+export function TestStats({ tests }: { tests: TestMacro[] }): ReactElement {
+  const passed = tests.filter((t) => t.last_run?.success === true).length;
+  const failed = tests.filter((t) => t.last_run?.success === false).length;
+  return (
+    <div className="test-stats">
+      <div className="test-stat">
+        <FormattedMessage
+          id="generalTests.stats.total"
+          defaultMessage="Total"
+        />
+        <b>{tests.length}</b>
+      </div>
+      <div className="test-stat passed">
+        <FormattedMessage
+          id="generalTests.stats.passed"
+          defaultMessage="Réussis"
+        />
+        <b>{passed}</b>
+      </div>
+      <div className={`test-stat ${failed > 0 ? 'failed' : ''}`}>
+        <FormattedMessage
+          id="generalTests.stats.failed"
+          defaultMessage="Échoués"
+        />
+        <b>{failed}</b>
+      </div>
+    </div>
+  );
 }
 
 /**
