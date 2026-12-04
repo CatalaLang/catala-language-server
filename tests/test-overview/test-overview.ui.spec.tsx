@@ -335,6 +335,21 @@ describe('runs', () => {
     ]);
   });
 
+  it('a tile shows the tests in its state, and "Run tests" runs those', () => {
+    const post = panel();
+    listed([allowance, pension]);
+    hostSends(result(allowance, true));
+    hostSends(result(pension, false));
+    fireEvent.click(screen.getByRole('button', { name: /^Failed/ }));
+    expect(cardTitles()).toEqual(['Early retirement']);
+    fireEvent.click(screen.getByText('Run tests'));
+    expect(sent(post)).toEqual([
+      { kind: 'RunTests', value: [pension.test_id] },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: /^Total/ }));
+    expect(cardTitles()).toHaveLength(2);
+  });
+
   it('"Run tests" asks for every test when no filter is on', () => {
     const post = panel();
     listed([allowance, tax]);

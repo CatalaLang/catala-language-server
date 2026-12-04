@@ -90,6 +90,21 @@ export function noFilter(
   );
 }
 
+// The state the tiles of the overview filter the tests on.
+export type StateFilter = 'all' | 'passed' | 'failed';
+
+// A test that was never run is neither passed nor failed.
+export function matchState(test: TestMacro, state: StateFilter): boolean {
+  switch (state) {
+    case 'all':
+      return true;
+    case 'passed':
+      return test.last_run?.success === true;
+    case 'failed':
+      return failed(test);
+  }
+}
+
 // Explicitly `false`: a test that was never run has no `last_run` and does
 // not belong with the failures.
 function failed(test: TestMacro): boolean {

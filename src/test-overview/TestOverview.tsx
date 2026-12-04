@@ -6,7 +6,12 @@ import { type WebviewApi } from 'vscode-webview';
 import { AddNewTest, RunAllTests } from './buttons';
 import type { Filter } from '../FilterPin';
 import { FilterPanel } from './Filter';
-import { matchFilter, noFilter } from './testUtils';
+import {
+  matchFilter,
+  matchState,
+  noFilter,
+  type StateFilter,
+} from './testUtils';
 import { TestsGrid } from './TestsView';
 import { useTests } from './useTests';
 import { Loading, TestStats } from './widgets';
@@ -25,18 +30,27 @@ export default function TestOverview({
   const [search, setSearch] = useState<string>('');
   const [filterScope, setFilterScope] = useState<string[]>([]);
   const [filterGui, setFilterGui] = useState<boolean>(true);
+  const [filterState, setFilterState] = useState<StateFilter>('all');
   const [grid, setGrid] = useState<boolean>(true);
   const { tests, reload, onRun, runTests, refresh } = useTests(vscode);
 
   const typed = search.trim();
   const activeFilters: Filter[] =
     typed == '' ? filters : [...filters, { filter: typed, option: 'include' }];
-  const filteredTests = tests?.filter((test) =>
+  const filteredTestsWoState = tests?.filter((test) =>
     matchFilter(test, activeFilters, filterScope, filterGui)
   );
-  // The scopes offered are those of the tests left by the other filters.
-  const scopeTests = tests?.filter((test) =>
-    matchFilter(test, activeFilters, [], filterGui)
+
+  const scopeTests = tests?.filter(
+    (test) =>
+      matchFilter(test, activeFilters, [], filterGui) &&
+      matchState(test, filterState)
+  );
+  // The user's scope selection is set aside during the tutorial, so that the
+  // sample looks the same for everyone.
+
+  const filteredTests = filteredTestsWoState?.filter((test) =>
+    matchState(test, filterState)
   );
 
   return (
@@ -63,7 +77,8 @@ export default function TestOverview({
           <RunAllTests
             onRun={() =>
               runTests(
-                noFilter(activeFilters, filterScope, filterGui)
+                noFilter(activeFilters, filterScope, filterGui) &&
+                  filterState === 'all'
                   ? 'all'
                   : filteredTests
               )
@@ -71,7 +86,13 @@ export default function TestOverview({
           />{' '}
         </div>
       </div>
-      {tests !== undefined && <TestStats tests={tests} />}
+      {tests !== undefined && (
+        <TestStats
+          tests={filteredTestsWoState ?? []}
+          selected={filterState}
+          onSelect={setFilterState}
+        />
+      )}
       <FilterPanel
         scopeTests={scopeTests}
         setFilterScope={setFilterScope}
@@ -82,6 +103,7 @@ export default function TestOverview({
         setFilters={setFilters}
         search={search}
         setSearch={setSearch}
+        onReset={() => setFilterState('all')}
       >
         <div className="select-test-print">
           <FormattedMessage

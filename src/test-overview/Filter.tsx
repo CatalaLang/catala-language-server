@@ -12,8 +12,9 @@ import { Loading } from './widgets';
  * wether the test is a Catala Test Case editor generated test
  */
 type FilterArg = {
-  // The tests whose scopes are offered as scope filters: already filtered by
-  // everything but the scope, so that only the scopes still reachable show.
+  // The tests whose scopes are offered as scope filters: filtered by the
+  // search and the GUI checkbox, so that only the scopes still reachable show.
+  // The state picked on a tile is left out: the scopes stay put when it changes.
   scopeTests: TestMacro[] | undefined;
   filters: Filter[];
   filterScope: string[];
@@ -26,6 +27,8 @@ type FilterArg = {
   setFilterGui: React.Dispatch<React.SetStateAction<boolean>>;
   // The display controls, laid out on the last row of the panel
   children?: ReactNode;
+  // Called when the filters are reset, for the filters kept outside the panel
+  onReset?: () => void;
 };
 
 type ScopeFilterArg = {
@@ -96,15 +99,17 @@ export function FilterPanel({
   filterGui,
   setFilterGui,
   children,
+  onReset,
 }: FilterArg): ReactElement {
   const intl = useIntl();
   // Restore the default state: GUI-only checkbox checked, no scope selected,
-  // no pin, nothing typed.
+  // no pin, nothing typed, and whatever `onReset` clears outside the panel.
   const resetFilters = (): void => {
     setFilterGui(true);
     setFilterScope([]);
     setFilters([]);
     setSearch('');
+    onReset?.();
   };
 
   // Turn the typed text into an `include` pin, unless it is blank. A text

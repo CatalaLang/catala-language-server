@@ -145,7 +145,26 @@
   border-radius: var(--ov-radius);
   background-color: var(--ov-surface);
   color: var(--ov-muted);
+  font: inherit;
   font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 80ms ease-out;
+}
+
+.test-stat:hover {
+  background-color: var(--ov-hover);
+}
+
+.test-stat:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+/* The tile the tests are filtered on */
+.test-stat.selected {
+  border-color: var(--vscode-focusBorder);
+  box-shadow: inset 0 0 0 1px var(--vscode-focusBorder);
 }
 
 .test-stat b {

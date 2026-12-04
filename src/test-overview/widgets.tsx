@@ -2,10 +2,10 @@ import { type ReactElement } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { assertUnreachable } from '../shared/util';
-import { isGui, testMacro } from './testUtils';
-import { type TestMacro } from './types';
-import { type Filter } from '../FilterPin';
+import { isGui, matchState, testMacro, type StateFilter } from './testUtils';
+import type { TestMacro } from './types';
 import { type WebviewApi } from 'vscode-webview';
+import { type Filter } from '../FilterPin';
 import { writeTestsUpMessage } from '../generated/catala_types';
 import { HighlightText } from '../shared/Highlight';
 
@@ -123,32 +123,68 @@ export function TestStateIcon({
  * passed or failed on their last run. Counted on every test, whatever the
  * filters, so that a failure hidden by a filter still shows here.
  */
-export function TestStats({ tests }: { tests: TestMacro[] }): ReactElement {
-  const passed = tests.filter((t) => t.last_run?.success === true).length;
-  const failed = tests.filter((t) => t.last_run?.success === false).length;
+export function TestStats({
+  tests,
+  selected,
+  onSelect,
+}: {
+  tests: TestMacro[];
+  selected: StateFilter;
+  onSelect: (state: StateFilter) => void;
+}): ReactElement {
+  const passed = tests.filter((t) => matchState(t, 'passed')).length;
+  const failed = tests.filter((t) => matchState(t, 'failed')).length;
+  // Each tile filters the tests on its state; the selected one, clicked
+  // again, shows them all back.
+  const tile = (
+    state: StateFilter,
+    count: number,
+    stateClass: string,
+    label: ReactElement
+  ): ReactElement => {
+    // "Total" is the absence of filter: it is never drawn as selected
+    const pressed = state !== 'all' && selected === state;
+    return (
+      <button
+        type="button"
+        className={`test-stat ${stateClass} ${pressed ? 'selected' : ''}`}
+        aria-pressed={pressed}
+        onClick={() => onSelect(selected === state ? 'all' : state)}
+      >
+        {label}
+        <b>{count}</b>
+      </button>
+    );
+  };
   return (
     <div className="test-stats">
-      <div className="test-stat">
+      {tile(
+        'all',
+        tests.length,
+        '',
         <FormattedMessage
           id="generalTests.stats.total"
           defaultMessage="Total"
         />
-        <b>{tests.length}</b>
-      </div>
-      <div className="test-stat passed">
+      )}
+      {tile(
+        'passed',
+        passed,
+        'passed',
         <FormattedMessage
           id="generalTests.stats.passed"
           defaultMessage="Réussis"
         />
-        <b>{passed}</b>
-      </div>
-      <div className={`test-stat ${failed > 0 ? 'failed' : ''}`}>
+      )}
+      {tile(
+        'failed',
+        failed,
+        failed > 0 ? 'failed' : '',
         <FormattedMessage
           id="generalTests.stats.failed"
           defaultMessage="Échoués"
         />
-        <b>{failed}</b>
-      </div>
+      )}
     </div>
   );
 }
