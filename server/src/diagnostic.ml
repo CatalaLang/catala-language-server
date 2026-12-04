@@ -31,8 +31,6 @@ let error_r ?related range message =
   Diagnostic.create ?relatedInformation ~range ~severity:Error
     ~source:"catala-lsp" ~message ()
 
-let warn_p pos msg = warn_r (Utils.range_of_pos pos) msg
-
 let error_p ?related pos msg =
   let related =
     Option.map
@@ -46,5 +44,3 @@ let diag_r (severity : DiagnosticSeverity.t) range msg =
   | Error -> error_r range msg
   | Warning -> warn_r range msg
   | Information | Hint -> Stdlib.failwith "diag_r: unsupported diagnostic kind"
-
-let diag_p (severity : DiagnosticSeverity.t) pos msg = diag_r severity pos msg
