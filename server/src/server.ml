@@ -103,15 +103,6 @@ let check_ignore (uri : Doc_id.t) f t =
   end
   else t ()
 
-let retrieve_existing_document_if_ready doc_id server_state =
-  protect_project_not_found_opt
-  @@ fun () ->
-  St.use_if_ready server_state
-  @@ fun { open_documents; diagnostics; _ } ->
-  match Doc_id.Map.find_opt doc_id open_documents with
-  | None -> Lwt.return_none
-  | Some doc -> Lwt.return_some (doc, diagnostics)
-
 let retrieve_existing_document_when_ready doc_id server_state =
   protect_project_not_found_opt
   @@ fun () ->
@@ -282,9 +273,6 @@ let make_error_handler () =
         Doc_id.Map.add doc_id
           (Range.Map.singleton range { range; lsp_error = None; diag })
           !m )
-
-let add_diagnostics ({ St.diagnostics; _ } as server_state) new_diags =
-  St.{ server_state with diagnostics = merge_diags new_diags diagnostics }
 
 let load_module_candidates ~get_module_content (project : Projects.project) =
   let includes =

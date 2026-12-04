@@ -22,7 +22,6 @@ open Server_types
 let ( let*? ) = Option.bind
 let ( let*?! ) (x, default) f = match x with None -> default | Some x -> f x
 let ( let*! ) x f = match x with None -> f () | Some x -> Some x
-let never_ending = fst (Lwt.wait ())
 
 let pp_opt pp fmt =
   let open Format in
@@ -59,8 +58,6 @@ let dummy_range =
 
 let lsp_pos line character = Position.create ~line ~character
 let lsp_range start end_ = Range.create ~start ~end_
-let start_pos = lsp_pos 1 1
-let start_range = lsp_range start_pos start_pos
 
 let pos_of_range doc_id ({ start; end_ } : Range.t) : Pos.t =
   Pos.from_info
