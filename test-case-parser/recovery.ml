@@ -193,6 +193,11 @@ let merge_shape (a : O.typ) (b : O.typ) : O.typ option =
         }
     | O.TStruct x, O.TStruct y when x.O.struct_name = y.O.struct_name ->
       O.TStruct { x with O.fields = union merge x.O.fields y.O.fields }
+    | O.TScopeCall x, O.TScopeCall y when x.O.scope_name = y.O.scope_name ->
+      let input (a : O.scope_input) (b : O.scope_input) =
+        { a with O.typ = merge a.O.typ b.O.typ }
+      in
+      O.TScopeCall { x with O.inputs = union input x.O.inputs y.O.inputs }
     | O.TArray x, O.TArray y -> O.TArray (merge x y)
     | O.TOption x, O.TOption y -> O.TOption (merge x y)
     | O.TTuple xs, O.TTuple ys when List.length xs = List.length ys ->
@@ -294,7 +299,8 @@ let read_partial_test_one
         with Err s -> Error s
       in
       ok O.(TArray ty) O.(Array (Array.of_list l))
-    | StructLit (((path, (s_name, _)), _), fields) ->
+    | (StructLit (((path, (s_name, _)), _), fields) as e)
+    | (ScopeCall (((path, (s_name, _)), _), fields) as e) -> (
       (* Qualified as the test wrote it, which is how an ordinary read names
          it. *)
       let s_name =
@@ -313,14 +319,28 @@ let read_partial_test_one
                fields)
         with Err s -> Error s
       in
-      let struct_decl =
-        {
-          O.struct_name = s_name;
-          fields = List.map (fun (n, ty, _) -> n, ty) fields;
-        }
-      in
-      ok (O.TStruct struct_decl)
-        (O.Struct (struct_decl, List.map (fun (n, _, v) -> n, v) fields))
+      let values = List.map (fun (n, _, v) -> n, v) fields in
+      match e with
+      | ScopeCall _ ->
+        (* Which inputs are context variables: [adopt_typ] asks the live scope. *)
+        let decl =
+          {
+            O.scope_name = s_name;
+            inputs =
+              List.map
+                (fun (n, typ, _) -> n, { O.typ; is_context = false })
+                fields;
+          }
+        in
+        ok (O.TScopeCall decl) (O.ScopeCall (decl, values))
+      | _ ->
+        let decl =
+          {
+            O.struct_name = s_name;
+            fields = List.map (fun (n, ty, _) -> n, ty) fields;
+          }
+        in
+        ok (O.TStruct decl) (O.Struct (decl, values)))
     | Builtin Impossible -> ok O.TUnset O.Unset
     | Tuple elems ->
       let*? parts =
@@ -571,6 +591,19 @@ let rec adopt_typ (t : O.typ) (v : O.runtime_value) : O.runtime_value =
           d.O.fields
       in
       O.Struct (d, declared)
+    | O.TScopeCall d, O.ScopeCall (_, args) ->
+      assert (List.for_all (fun (n, _) -> List.mem_assoc n d.O.inputs) args);
+      (* As a normal read: declaration order, NotOverridden when left out. *)
+      O.ScopeCall
+        ( d,
+          List.filter_map
+            (fun (n, (si : O.scope_input)) ->
+              match List.assoc_opt n args with
+              | Some av -> Some (n, adopt_typ si.O.typ av)
+              | None when si.O.is_context ->
+                Some (n, { O.value = O.NotOverridden; attrs = [] })
+              | None -> None)
+            d.O.inputs )
     | O.TArray et, O.Array elems -> O.Array (Array.map (adopt_typ et) elems)
     | O.TTuple ts, O.Array elems when List.length ts = Array.length elems ->
       O.Array (Array.mapi (fun i e -> adopt_typ (List.nth ts i) e) elems)
@@ -746,6 +779,39 @@ and carry_inside ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.runtime_value) :
             push (`StructField n) O.Dropped)
         fields;
       if !any_carried then Some (O.Struct (nd, carried)) else None
+    | O.TScopeCall od, O.TScopeCall nd, O.ScopeCall (_, args)
+      when same_type_name ~recovered:od.O.scope_name ~live:nd.O.scope_name ->
+      (* A call's inputs are addressed like a test's own: by name. *)
+      let any_carried = ref false in
+      let carried =
+        List.map
+          (fun (n, (si : O.scope_input)) ->
+            let seg = `StructField n in
+            match List.assoc_opt n args with
+            | None when si.O.is_context ->
+              n, { O.value = O.NotOverridden; attrs = [] }
+            | None ->
+              push seg O.WasUnset;
+              n, { O.value = hole si.O.typ; attrs = [] }
+            | Some av -> (
+              let ot =
+                Option.fold ~none:si.O.typ
+                  ~some:(fun (o : O.scope_input) -> o.O.typ)
+                  (List.assoc_opt n od.O.inputs)
+              in
+              match carry_at seg ~old_typ:ot ~new_typ:si.O.typ av with
+              | Some c ->
+                any_carried := true;
+                n, c
+              | None -> n, { av with O.value = hole si.O.typ }))
+          nd.O.inputs
+      in
+      List.iter
+        (fun (n, _) ->
+          if not (List.mem_assoc n nd.O.inputs) then
+            push (`StructField n) O.Dropped)
+        args;
+      if !any_carried then Some (O.ScopeCall (nd, carried)) else None
     | O.TArray oe, O.TArray ne, O.Array elems ->
       let n = Array.length elems in
       Option.map
@@ -882,7 +948,9 @@ let rank_scope_candidates
       match sc.I.scope_visibility with
       | Private -> acc
       | _ -> (
-        match get_scope_def prg sc ~tested_module with
+        match
+          get_scope_def ~editor:Testui_types.Test_editor prg sc ~tested_module
+        with
         | exception _ -> acc
         | def ->
           let declared =
@@ -1034,7 +1102,10 @@ let rebuild_broken_test
                });
           emit_bare recovered
         | program -> (
-          match generate_test target_name ~program [] module_options with
+          match
+            generate_test ~editor:Testui_types.Test_editor target_name ~program
+              [] module_options
+          with
           | exception e ->
             note
               (O.Other
@@ -1257,7 +1328,7 @@ let rebuild_broken_test
                       | _ -> None)
                     | `StructField n :: rest -> (
                       match v.O.value with
-                      | O.Struct (_, fs) ->
+                      | O.Struct (_, fs) | O.ScopeCall (_, fs) ->
                         Option.bind (List.assoc_opt n fs) (fun v -> at v rest)
                       | _ -> None)
                     | (`ListIndex i | `TupleIndex i) :: rest -> (

@@ -1,0 +1,30 @@
+Written by the Catala testcase editor. Do not edit by hand.
+
+> Using Month
+> Using Scope_calls
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = "Scope calls, top level and nested"]
+declaration scope Check_calls:
+  output check scope Scope_calls.Check
+  
+```
+
+```catala
+scope Check_calls:
+  definition check.period equals
+    output of Month.OneMonth with { -- ref_date: |2026-03-10| }
+  definition check.events equals
+    [Scope_calls.Event {
+       -- period: output of Month.OneMonth with {
+                    -- ref_date: |2026-03-01|
+                    -- lag: 31 day
+                  }
+       -- on: |2026-03-15|
+     }]
+  assertion (check.in_period = true)
+  assertion (check.events_in_their_period = 0)
+```

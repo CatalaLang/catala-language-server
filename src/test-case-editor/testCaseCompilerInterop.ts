@@ -1,5 +1,6 @@
 import { spawn, type SpawnSyncReturns } from 'child_process';
 import type {
+  Editor,
   ReadFailure,
   ScopeDefList,
   TestGenerateResults,
@@ -386,17 +387,20 @@ export async function getAvailableScopes(
 export async function generate(
   scope: string,
   filename: string,
-  default_values?: boolean,
-  force_module?: boolean
+  editor: Editor
 ): Promise<TestGenerateResults> {
+  // A test imports the tested module; "run with" runs any scope, prefilled.
+  const editorArgs =
+    editor.kind === 'TestEditor'
+      ? ['--editor=test', '--enforce-module']
+      : ['--editor=run-with', '--default-values'];
   const args = [
     'testcase',
     'generate',
     '--scope',
     scope,
     filename,
-    ...(default_values ? ['--default-values'] : []),
-    ...(force_module ? ['--enforce-module'] : []),
+    ...editorArgs,
   ];
   const cwd = getCwd(filename);
   const execResult = await spawnBinary(catalaPath, args, {

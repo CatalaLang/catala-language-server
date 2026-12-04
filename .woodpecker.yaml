@@ -46,7 +46,8 @@ steps:
     image: *catala_image
     environment: *build_env
     commands:
-      - eval $(opam env)
+      # --set-switch: the clerk that tests start must find the project's switch
+      - eval $(opam env --set-switch)
       - dune build
       - dune runtest
       - dune install

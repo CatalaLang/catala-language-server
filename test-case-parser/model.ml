@@ -87,6 +87,11 @@ let get_lang_strings =
   in
   function `Fr -> fr_strings | `En -> en_strings | `Pl -> pl_strings
 
+(* Polish uses the English keywords: nobody here can review Polish. *)
+let scope_call_keywords = function
+  | `Fr -> "résultat de", "avec"
+  | `En | `Pl -> "output of", "with"
+
 (* Runtime names, as an ordinary read produces them and the editor's option form
    expects them. The surface keyword is the writer's business. *)
 let option_enum_name = EnumName.to_string ConstantNames.option_enum
@@ -115,13 +120,27 @@ let get_typ_literal = function
   | TDuration -> O.TDuration
   | TPos -> raise (Unsupported "position type")
 
-let rec get_typ lang decl_ctx = function
+(* A call is described from the desugared scopes: Catala builds a scope's input
+   struct only at dcalc. *)
+type calls =
+  | Described_by of I.scope ScopeName.Map.t
+  | No_calls
+      (** A run's results: outputs holding functions are refused upfront. *)
+
+type ctx = { decl_ctx : decl_ctx; calls : calls }
+
+let without_calls decl_ctx = { decl_ctx; calls = No_calls }
+
+let rec get_typ lang ctx = function
   | TLit tlit, _ -> get_typ_literal tlit
-  | TTuple tl, _ -> O.TTuple (List.map (get_typ lang decl_ctx) tl)
-  | TStruct name, _ -> O.TStruct (get_struct lang decl_ctx name)
-  | TEnum name, _ -> O.TEnum (get_enum lang decl_ctx name)
-  | TOption ty, _ -> O.TOption (get_typ lang decl_ctx ty)
-  | TArray ty, _ -> O.TArray (get_typ lang decl_ctx ty)
+  | TTuple tl, _ -> O.TTuple (List.map (get_typ lang ctx) tl)
+  | TStruct name, _ -> (
+    match Testui_types.scope_to_call ctx.decl_ctx name with
+    | None -> O.TStruct (get_struct lang ctx name)
+    | Some scope -> O.TScopeCall (get_scope_call lang ctx scope))
+  | TEnum name, _ -> O.TEnum (get_enum lang ctx name)
+  | TOption ty, _ -> O.TOption (get_typ lang ctx ty)
+  | TArray ty, _ -> O.TArray (get_typ lang ctx ty)
   | TArrow _, _ -> raise (Unsupported "function type")
   | TDefault _, _ -> raise (Unsupported "default type")
   | TForAll _, _ -> raise (Unsupported "wildcard type")
@@ -130,31 +149,57 @@ let rec get_typ lang decl_ctx = function
   | TError, _ -> raise (Unsupported "error type")
   | TAbstract _, _ -> raise (Unsupported "abstract type")
 
-and get_struct lang decl_ctx struct_name =
-  let fields_map = StructName.Map.find struct_name decl_ctx.ctx_structs in
-  let module_name =
-    if StructName.path struct_name = [] then None
-    else
-      let module_name =
-        List.rev (StructName.path struct_name)
-        |> List.hd
-        |> ModuleName.to_string
-      in
-      let alias_opt = lookup_aliased_name lang module_name in
-      Option.(some (value alias_opt ~default:module_name))
-  in
+and qualified_struct_name lang struct_name =
+  match StructName.path struct_name with
+  | [] -> StructName.base struct_name
+  | path ->
+    let module_name = List.rev path |> List.hd |> ModuleName.to_string in
+    let module_name =
+      Option.value (lookup_aliased_name lang module_name) ~default:module_name
+    in
+    Format.asprintf "%s.%s" module_name (StructName.base struct_name)
+
+and get_struct lang ctx struct_name =
+  let fields_map = StructName.Map.find struct_name ctx.decl_ctx.ctx_structs in
   let fields =
     List.map
-      (fun (field, typ) ->
-        StructField.to_string field, get_typ lang decl_ctx typ)
+      (fun (field, typ) -> StructField.to_string field, get_typ lang ctx typ)
       (StructField.Map.bindings fields_map)
   in
-  let struct_name =
-    match module_name with
-    | None -> StructName.base struct_name
-    | Some s -> Format.asprintf "%s.%s" s (StructName.base struct_name)
-  in
-  { O.struct_name; fields }
+  { O.struct_name = qualified_struct_name lang struct_name; fields }
+
+and get_scope_call lang ctx scope =
+  match ctx.calls with
+  | No_calls ->
+    failwith "internal error: outputs holding functions are unsupported"
+  | Described_by scopes -> (
+    match ScopeName.Map.find_opt scope scopes with
+    | None -> raise (Unsupported "a call to a scope this program does not load")
+    | Some sc ->
+      let info = ScopeName.Map.find scope ctx.decl_ctx.ctx_scopes in
+      {
+        O.scope_name = qualified_struct_name lang info.out_struct_name;
+        inputs = scope_inputs lang ctx sc;
+      })
+
+and scope_inputs lang ctx scope =
+  I.ScopeDef.Map.fold
+    (fun ((v, _pos), kind) sdef acc ->
+      match kind with
+      | I.ScopeDef.SubScopeInput _ -> acc
+      | Var _ -> (
+        match fst sdef.I.scope_def_io.I.io_input with
+        | Catala_runtime.NoInput -> acc
+        | (OnlyInput | Reentrant) as io ->
+          ( ScopeVar.to_string v,
+            O.
+              {
+                typ = get_typ lang ctx sdef.I.scope_def_typ;
+                is_context = io = Reentrant;
+              } )
+          :: acc))
+    scope.I.scope_defs []
+  |> List.rev
 
 and enum_ctor_attrs constr_map =
   List.filter_map
@@ -168,15 +213,15 @@ and enum_ctor_attrs constr_map =
       if attrs = [] then None else Some (EnumConstructor.to_string constr, attrs))
     (EnumConstructor.Map.bindings constr_map)
 
-and get_enum (lang : Global.backend_lang) (decl_ctx : decl_ctx) enum_name =
-  let constr_map = EnumName.Map.find enum_name decl_ctx.ctx_enums in
+and get_enum (lang : Global.backend_lang) (ctx : ctx) enum_name =
+  let constr_map = EnumName.Map.find enum_name ctx.decl_ctx.ctx_enums in
   if EnumName.equal enum_name ConstantNames.option_enum then
     let typ =
       let x =
         EnumConstructor.Map.bindings constr_map
         |> List.find_map (function
           | _, (TLit TUnit, _) -> None
-          | _, typ -> Some (get_typ lang decl_ctx typ))
+          | _, typ -> Some (get_typ lang ctx typ))
       in
       x |> Option.get
     in
@@ -198,7 +243,7 @@ and get_enum (lang : Global.backend_lang) (decl_ctx : decl_ctx) enum_name =
           ( EnumConstructor.to_string constr,
             match typ with
             | TLit TUnit, _ -> None
-            | _ -> Some (get_typ lang decl_ctx typ) ))
+            | _ -> Some (get_typ lang ctx typ) ))
         bindings
     in
     let ctor_attrs = enum_ctor_attrs constr_map in
@@ -216,8 +261,8 @@ type Pos.attr += TestTitle of string
 type Pos.attr += ArrayItemLabel of string
 
 let rec get_value : type a.
-    Global.backend_lang -> decl_ctx -> (a, 'm) gexpr -> O.runtime_value =
- fun lang decl_ctx e ->
+    Global.backend_lang -> ctx -> (a, 'm) gexpr -> O.runtime_value =
+ fun lang ctx e ->
   let pos = Expr.pos e in
   let attrs =
     Pos.get_attrs pos (function
@@ -243,25 +288,40 @@ let rec get_value : type a.
           args = [e1; e2];
           tys = [(TLit TDuration, _); (TLit TDuration, _)];
         } -> (
-      match
-        (get_value lang decl_ctx e1).value, (get_value lang decl_ctx e2).value
-      with
+      match (get_value lang ctx e1).value, (get_value lang ctx e2).value with
       | ( O.Duration { years = y1; months = m1; days = d1 },
           O.Duration { years = y2; months = m2; days = d2 } ) ->
         O.Duration { years = y1 + y2; months = m1 + m2; days = d1 + d2 }
       | _ -> Message.error ~pos "Invalid duration literal.")
     | EArray args ->
-      O.Array (Array.of_list (List.map (get_value lang decl_ctx) args))
+      O.Array (Array.of_list (List.map (get_value lang ctx) args))
+    | EScopeCall { scope; args } ->
+      let decl = get_scope_call lang ctx scope in
+      let given =
+        List.map
+          (fun (var, (_pos, e)) -> ScopeVar.to_string var, get_value lang ctx e)
+          (ScopeVar.Map.bindings args)
+      in
+      O.ScopeCall
+        ( decl,
+          List.filter_map
+            (fun (name, (si : O.scope_input)) ->
+              match List.assoc_opt name given with
+              | Some v -> Some (name, v)
+              | None when si.is_context ->
+                Some (name, { O.value = O.NotOverridden; attrs = [] })
+              | None -> None)
+            decl.inputs )
     | EStruct { name; fields } ->
       O.Struct
-        ( get_struct lang decl_ctx name,
+        ( get_struct lang ctx name,
           List.map
             (fun (field, v) ->
-              StructField.to_string field, get_value lang decl_ctx v)
+              StructField.to_string field, get_value lang ctx v)
             (StructField.Map.bindings fields) )
     | EInj { name; e; _ } when EnumName.equal ConstantNames.option_enum name
       -> (
-      match Typing.expr decl_ctx e |> Expr.unbox with
+      match Typing.expr ctx.decl_ctx e |> Expr.unbox with
       | ELit LUnit, _ty ->
         let none_field =
           EnumConstructor.to_string ConstantNames.none_constr, None
@@ -280,13 +340,13 @@ let rec get_value : type a.
             match ty with
             | TForAll _, _ ->
               (* e.g., while reading 'Present content impossible' *) O.TUnset
-            | ty -> get_typ lang decl_ctx ty
+            | ty -> get_typ lang ctx ty
           in
           EnumConstructor.to_string ConstantNames.some_constr, Some ty
         in
         let some_value =
           ( EnumConstructor.to_string ConstantNames.some_constr,
-            Some (get_value lang decl_ctx e) )
+            Some (get_value lang ctx e) )
         in
         let decl =
           {
@@ -297,12 +357,11 @@ let rec get_value : type a.
         in
         O.Enum (decl, some_value))
     | EInj { name; e = ELit LUnit, _; cons } ->
-      O.Enum
-        (get_enum lang decl_ctx name, (EnumConstructor.to_string cons, None))
+      O.Enum (get_enum lang ctx name, (EnumConstructor.to_string cons, None))
     | EInj { name; e; cons } ->
       O.Enum
-        ( get_enum lang decl_ctx name,
-          (EnumConstructor.to_string cons, Some (get_value lang decl_ctx e)) )
+        ( get_enum lang ctx name,
+          (EnumConstructor.to_string cons, Some (get_value lang ctx e)) )
     | EFatalError Impossible -> O.Unset
     | EEmpty -> O.Empty
     | _ ->
@@ -320,61 +379,54 @@ let get_source_position pos =
     law_headings = Pos.get_law_info pos;
   }
 
-let scope_inputs lang decl_ctx scope =
+let all_scopes (prg : I.program) =
+  let add (m : I.modul) acc =
+    ScopeName.Map.union (fun _ sc _ -> Some sc) m.module_scopes acc
+  in
+  ModuleName.Map.fold
+    (fun _ m acc -> add m acc)
+    prg.program_modules
+    (add prg.program_root ScopeName.Map.empty)
+
+let model_ctx (prg : I.program) : ctx =
+  { decl_ctx = prg.program_ctx; calls = Described_by (all_scopes prg) }
+
+let io_typs ~outputs (scope : I.scope) : typ list =
   I.ScopeDef.Map.fold
-    (fun ((v, _pos), kind) sdef acc ->
+    (fun (_, kind) (sdef : I.scope_def) acc ->
+      (* Do not consider subscopes *)
       match kind with
-      | SubScopeInput _ -> acc
-      | Var _ -> (
-        match fst sdef.I.scope_def_io.I.io_input with
-        | Catala_runtime.NoInput -> acc
-        | Catala_runtime.OnlyInput ->
-          ( ScopeVar.to_string v,
-            O.
-              {
-                typ = get_typ lang decl_ctx sdef.I.scope_def_typ;
-                is_context = false;
-              } )
-          :: acc
-        | Catala_runtime.Reentrant ->
-          ( ScopeVar.to_string v,
-            O.
-              {
-                typ = get_typ lang decl_ctx sdef.I.scope_def_typ;
-                is_context = true;
-              } )
-          :: acc))
+      | I.ScopeDef.SubScopeInput _ -> acc
+      | I.ScopeDef.Var _ ->
+        let is_input =
+          match Mark.remove sdef.scope_def_io.io_input with
+          | NoInput -> false
+          | OnlyInput | Reentrant -> true
+        in
+        let is_output = outputs && Mark.remove sdef.scope_def_io.io_output in
+        if is_input || is_output then sdef.I.scope_def_typ :: acc else acc)
     scope.I.scope_defs []
   |> List.rev
 
 let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
   let decl_ctx = prg.program_ctx in
-  let filtered_input_typs : typ list =
-    I.ScopeDef.Map.fold
-      (fun (_, kind) (sdef : I.scope_def) acc ->
-        (* Do not consider subscopes *)
-        match kind with
-        | I.ScopeDef.SubScopeInput _ -> acc
-        | I.ScopeDef.Var _ ->
-          let is_input =
-            match Mark.remove sdef.scope_def_io.io_input with
-            | NoInput -> false
-            | OnlyInput | Reentrant -> true
-          in
-          let is_output = Mark.remove sdef.scope_def_io.io_output in
-          if is_input || is_output then sdef.I.scope_def_typ :: acc else acc)
-      scope.I.scope_defs []
-    |> List.rev
-  in
+  let scopes = all_scopes prg in
   let rec process_typ (acc : ModuleName.Set.t) ty =
     match Mark.remove ty with
     | TLit _ -> acc
     | TTuple tl -> List.fold_left process_typ acc tl
-    | TStruct sname ->
+    | TStruct sname -> (
       let p = StructName.path sname in
       let acc = ModuleName.Set.add_seq (List.to_seq p) acc in
-      let sfields = StructName.Map.find sname decl_ctx.ctx_structs in
-      StructField.Map.fold (fun _ ty acc -> process_typ acc ty) sfields acc
+      match Testui_types.scope_to_call decl_ctx sname with
+      | Some called ->
+        (* A call needs what the scope takes, not what it gives. *)
+        ScopeName.Map.find called scopes
+        |> io_typs ~outputs:false
+        |> List.fold_left process_typ acc
+      | None ->
+        let sfields = StructName.Map.find sname decl_ctx.ctx_structs in
+        StructField.Map.fold (fun _ ty acc -> process_typ acc ty) sfields acc)
     | TEnum ename ->
       let p = EnumName.path ename in
       let acc = ModuleName.Set.add_seq (List.to_seq p) acc in
@@ -390,21 +442,52 @@ let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
     | TError -> raise (Unsupported "error type")
     | TAbstract _ -> raise (Unsupported "abstract type")
   in
-  List.fold_left process_typ ModuleName.Set.empty filtered_input_typs
+  List.fold_left process_typ ModuleName.Set.empty (io_typs ~outputs:true scope)
   |> ModuleName.Set.elements
   |> List.map ModuleName.to_string
 
-let get_scope_def (prg : I.program) (sc : I.scope) ~tested_module : O.scope_def
-    =
+let get_scope_def
+    ~(editor : Testui_types.editor)
+    (prg : I.program)
+    (sc : I.scope)
+    ~tested_module : O.scope_def =
   let lang = prg.program_lang in
-  let decl_ctx = prg.program_ctx in
+  let ctx = model_ctx prg in
   let module_name = ModuleName.to_string tested_module in
-  let info = ScopeName.Map.find sc.scope_uid decl_ctx.ctx_scopes in
+  let info = ScopeName.Map.find sc.scope_uid ctx.decl_ctx.ctx_scopes in
+  let scopes = all_scopes prg in
+  let inputs_of scope =
+    Option.map (io_typs ~outputs:false) (ScopeName.Map.find_opt scope scopes)
+  in
+  I.ScopeDef.Map.iter
+    (fun ((v, _), kind) (sdef : I.scope_def) ->
+      match kind with
+      | I.ScopeDef.SubScopeInput _ -> ()
+      | Var _ -> (
+        let name = ScopeVar.to_string v in
+        let ty = sdef.scope_def_typ in
+        let refuse why =
+          raise (Unsupported (Printf.sprintf "%s (%s)" why name))
+        in
+        (if Mark.remove sdef.scope_def_io.io_input <> Catala_runtime.NoInput
+         then
+           match
+             Testui_types.why_cannot_enter editor ctx.decl_ctx
+               ~scope_inputs:inputs_of ty
+           with
+           | Some why -> refuse why
+           | None -> ());
+        if Mark.remove sdef.scope_def_io.io_output then
+          match Testui_types.why_cannot_expect ctx.decl_ctx ty with
+          | Some why -> refuse why
+          | None -> ()))
+    sc.I.scope_defs;
+  let outputs = (get_struct lang ctx info.out_struct_name).fields in
   {
     O.name = ScopeName.base sc.scope_uid;
     module_name;
-    inputs = scope_inputs lang decl_ctx sc;
-    outputs = (get_struct lang decl_ctx info.out_struct_name).fields;
+    inputs = scope_inputs lang ctx sc;
+    outputs;
     module_deps = retrieve_scope_module_deps prg sc;
   }
 
@@ -519,6 +602,28 @@ let rec value_fits (t : O.typ) (v : O.runtime_value) : (unit, string) Result.t =
       | None -> Ok ()
       | Some (n, _) ->
         Error (Printf.sprintf ".%s: not a field of %s" n d.O.struct_name)))
+  | O.TScopeCall d, O.ScopeCall (rd, _)
+    when not (same_type_name ~recovered:rd.O.scope_name ~live:d.O.scope_name) ->
+    mismatch (typ_name t) (value_name v.O.value)
+  | O.TScopeCall d, O.ScopeCall (_, args) -> (
+    let declared =
+      List.fold_left
+        (fun acc (name, (si : O.scope_input)) ->
+          match acc, List.assoc_opt name args with
+          | (Error _ as e), _ -> e
+          | Ok (), None -> Ok ()
+          | Ok (), Some av -> under ("." ^ name) (value_fits si.typ av))
+        (Ok ()) d.O.inputs
+    in
+    match declared with
+    | Error _ -> declared
+    | Ok () -> (
+      match
+        List.find_opt (fun (n, _) -> not (List.mem_assoc n d.O.inputs)) args
+      with
+      | None -> Ok ()
+      | Some (n, _) ->
+        Error (Printf.sprintf ".%s: not an input of %s" n d.O.scope_name)))
   | O.TArray et, O.Array elems ->
     let rec go i =
       if i >= Array.length elems then Ok ()
@@ -554,6 +659,7 @@ and typ_name : O.typ -> string = function
   | O.TOption t -> "optional of " ^ typ_name t
   | O.TArray t -> "list of " ^ typ_name t
   | O.TArrow _ -> "function"
+  | O.TScopeCall d -> "output of " ^ d.O.scope_name
 
 and value_name : O.runtime_value_raw -> string = function
   | O.Bool _ -> "a boolean"
@@ -564,6 +670,7 @@ and value_name : O.runtime_value_raw -> string = function
   | O.Duration _ -> "a duration"
   | O.Enum (d, _) -> d.O.enum_name
   | O.Struct (d, _) -> d.O.struct_name
+  | O.ScopeCall (d, _) -> "output of " ^ d.O.scope_name
   | O.Array _ -> "a list"
   | O.Unset -> "no value"
   | O.NotOverridden -> "a default"
@@ -733,6 +840,25 @@ let rec print_catala_value ~(typ : O.typ option) ~lang ppf (v : O.runtime_value)
       (pp_print_list ~pp_sep:pp_print_space (fun ppf (fld, v) ->
            fprintf ppf "-- %s: %a" fld (print_catala_value ~typ:None ~lang) v))
       fields
+  | _, O.ScopeCall (decl, args) ->
+    let output_of, with_ = scope_call_keywords lang in
+    let args =
+      List.filter
+        (fun (_, (v : O.runtime_value)) -> v.value <> O.NotOverridden)
+        args
+    in
+    let input_typ name =
+      Option.map
+        (fun (si : O.scope_input) -> si.typ)
+        (List.assoc_opt name decl.O.inputs)
+    in
+    fprintf ppf "@[<hv 2>%s %s %s {@ %a@;<1 -2>}@]" output_of decl.O.scope_name
+      with_
+      (pp_print_list ~pp_sep:pp_print_space (fun ppf (name, v) ->
+           fprintf ppf "-- %s: %a" name
+             (print_catala_value ~typ:(input_typ name) ~lang)
+             v))
+      args
   | Some (O.TArray t), O.Array vl ->
     fprintf ppf "@[<hov 1>[%a]@]"
       (pp_print_seq

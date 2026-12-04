@@ -107,7 +107,9 @@ export async function testScopePicker(
 
     if (!filename || !scopeUnderTest) return [];
 
-    const results = await generate(scopeUnderTest, filename, false, true);
+    const results = await generate(scopeUnderTest, filename, {
+      kind: 'TestEditor',
+    });
     if (results.kind === 'Results') {
       const newTest = results.value;
 
@@ -455,12 +457,9 @@ export class TestCaseEditorProvider
         }
         case 'TestGenerateRequest': {
           const { scope_under_test, filename } = typed_msg.value;
-          const results = await generate(
-            scope_under_test,
-            filename,
-            false,
-            true
-          );
+          const results = await generate(scope_under_test, filename, {
+            kind: 'TestEditor',
+          });
           if (results.kind === 'Results') {
             const newTest = results.value;
 

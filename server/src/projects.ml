@@ -981,6 +981,31 @@ type Catala_utils.Pos.attr += TestUI
 type Catala_utils.Pos.attr += TestDescription of string
 type Catala_utils.Pos.attr += TestTitle of string
 
+(* A scope's inputs (name, type, is a context variable) and outputs. *)
+let io_vars scope_sig =
+  let open Shared_ast in
+  ScopeVar.Map.fold
+    (fun scope_var { Scopelang.Ast.svar_in_ty; svar_out_ty; svar_io; _ }
+         (input_vars, output_vars) ->
+      let is_output = Mark.remove svar_io.Desugared.Ast.io_output in
+      let is_input, is_context =
+        match Mark.remove svar_io.Desugared.Ast.io_input with
+        | Catala_runtime.NoInput -> false, false
+        | OnlyInput -> true, false
+        | Reentrant -> true, true
+      in
+      let var_name = ScopeVar.to_string scope_var in
+      let output_vars =
+        if is_output then (var_name, svar_out_ty) :: output_vars
+        else output_vars
+      in
+      let input_vars =
+        if is_input then (var_name, svar_in_ty, is_context) :: input_vars
+        else input_vars
+      in
+      input_vars, output_vars)
+    scope_sig ([], [])
+
 let list_file_entrypoints doc_id prg module_scopes : entrypoint list =
   let open Shared_ast in
   let open Scopelang.Ast in
@@ -1029,30 +1054,7 @@ let list_file_entrypoints doc_id prg module_scopes : entrypoint list =
       else if Pos.has_attr pos Test then
         { path; pos; kind = Test (Scope scopename) } :: acc
       else
-        let input_vars, output_vars =
-          ScopeVar.Map.fold
-            (fun scope_var { svar_in_ty; svar_out_ty; svar_io }
-                 (input_vars, output_vars) ->
-              let is_output = Mark.remove svar_io.Desugared.Ast.io_output in
-              let is_input, is_context =
-                match Mark.remove svar_io.Desugared.Ast.io_input with
-                | Catala_runtime.NoInput -> false, false
-                | OnlyInput -> true, false
-                | Reentrant -> true, true
-              in
-              let var_name = ScopeVar.to_string scope_var in
-              let output_vars =
-                if is_output then (var_name, svar_out_ty) :: output_vars
-                else output_vars
-              in
-              let input_vars =
-                if is_input then
-                  (var_name, svar_in_ty, is_context) :: input_vars
-                else input_vars
-              in
-              input_vars, output_vars)
-            scope_sig ([], [])
-        in
+        let input_vars, output_vars = io_vars scope_sig in
         if input_vars = [] then
           { path; pos; kind = NoInputScope { scopename; output_vars } } :: acc
         else
@@ -1065,36 +1067,61 @@ let list_file_entrypoints doc_id prg module_scopes : entrypoint list =
     prg.program_scopes []
   |> List.rev
 
-let has_no_lambda
+let fits_editor
+    (editor : Catala_types_t.editor)
     (prg : Shared_ast.typed Scopelang.Ast.program)
-    (e : entrypoint) =
-  let rec has_no_lambda (typ : Shared_ast.typ) : bool =
-    let open Shared_ast in
-    match Mark.remove typ with
-    | TLit _ -> true
-    | TArrow _ -> false
-    | TTuple tl -> List.for_all has_no_lambda tl
-    | TStruct sname ->
-      let strct = StructName.Map.find sname prg.program_ctx.ctx_structs in
-      StructField.Map.for_all (fun _ typ -> has_no_lambda typ) strct
-    | TEnum enum ->
-      let enum = EnumName.Map.find enum prg.program_ctx.ctx_enums in
-      EnumConstructor.Map.for_all (fun _ typ -> has_no_lambda typ) enum
-    | TArray ty | TDefault ty | TOption ty -> has_no_lambda ty
-    | TVar _ -> true
-    | TAbstract _ -> true
-    | TForAll m ->
-      let _, ty = Bindlib.unmbind m in
-      has_no_lambda ty
-    | TError | TClosureEnv -> assert false
+    (input_vars, output_vars) =
+  let open Shared_ast in
+  let decl_ctx = prg.program_ctx in
+  (* Scopelang wraps a context variable's input type in a default
+     ([Scope.input_type]); the user enters the declared type. *)
+  let declared ~is_context ty =
+    match is_context, Mark.remove ty with
+    | true, TDefault t -> t
+    | true, TArrow (args, (TDefault ret, rpos)) ->
+      Mark.copy ty (TArrow (args, Mark.add rpos (Mark.remove ret)))
+    | _ -> ty
   in
+  let scope_inputs scope =
+    let decls =
+      ModuleName.Map.fold
+        (fun _ -> ScopeName.Map.union (fun _ d _ -> Some d))
+        prg.program_modules prg.program_scopes
+    in
+    Option.map
+      (fun d ->
+        ScopeVar.Map.fold
+          (fun _ (v : Scopelang.Ast.scope_var_ty) acc ->
+            match Mark.remove v.svar_io.Desugared.Ast.io_input with
+            | Catala_runtime.NoInput -> acc
+            | OnlyInput -> v.svar_in_ty :: acc
+            | Reentrant -> declared ~is_context:true v.svar_in_ty :: acc)
+          (Mark.remove d).Scopelang.Ast.scope_sig [])
+      (ScopeName.Map.find_opt scope decls)
+  in
+  let editor : Testui_types.editor =
+    match editor with `TestEditor -> Test_editor | `RunWith -> Run_with
+  in
+  List.for_all
+    (fun (_, ty, is_context) ->
+      Testui_types.why_cannot_enter editor decl_ctx ~scope_inputs
+        (declared ~is_context ty)
+      = None)
+    input_vars
+  && List.for_all
+       (fun (_, ty) -> Testui_types.why_cannot_expect decl_ctx ty = None)
+       output_vars
+
+let editor_accepts editor prg (e : entrypoint) =
   match e with
   | { kind = Test _; _ } -> false
   | { kind = NoInputScope { output_vars; _ }; _ } ->
-    List.map snd output_vars |> List.for_all has_no_lambda
+    fits_editor editor prg ([], output_vars)
   | { kind = InputScope { input_vars; output_vars; _ }; _ } ->
-    List.map (fun (_, ty, _) -> ty) input_vars |> List.for_all has_no_lambda
-    && List.map snd output_vars |> List.for_all has_no_lambda
+    fits_editor editor prg (input_vars, output_vars)
+
+let editor_can_fill editor prg scope_sig =
+  fits_editor editor prg (io_vars scope_sig)
 
 let list_entrypoints
     ~(get_prog :
@@ -1107,10 +1134,9 @@ let list_entrypoints
     (params : Catala_types_t.entrypoints_params) :
     Catala_types_t.entrypoints Lwt.t =
   let open Lwt.Syntax in
-  let { Catala_types_t.only; path; no_lambdas; no_variables } = params in
+  let { Catala_types_t.only; path; no_variables; _ } = params in
   let only = Option.value ~default:[] only in
   let path = Option.value ~default:project.project_dir path in
-  let no_lambdas = Option.value ~default:false no_lambdas in
   let no_variables = Option.value ~default:false no_variables in
   let include_gui = only = [] || List.mem `GUI only in
   let include_test = only = [] || List.mem `Test only in
@@ -1165,9 +1191,9 @@ let list_entrypoints
           list_file_entrypoints doc_id prg module_scope
           |> List.filter filter_entrypoint
         in
-        if no_lambdas then
-          List.filter (fun ep -> has_no_lambda prg ep) entrypoints
-        else entrypoints)
+        match params.for_editor with
+        | Some editor -> List.filter (editor_accepts editor prg) entrypoints
+        | None -> entrypoints)
       files_and_prog
   in
   Lwt.return (List.map (entrypoint_to_json ~no_variables) entrypoints)

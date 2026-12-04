@@ -17,7 +17,8 @@ export function containsUnset(rv: RuntimeValue): boolean {
       return true;
     case 'Array':
       return rv.value.value.some(containsUnset);
-    case 'Struct': {
+    case 'Struct':
+    case 'ScopeCall': {
       const map = rv.value.value[1];
       return Array.from(map.values()).some(containsUnset);
     }
@@ -72,7 +73,8 @@ function unsetPathIn(
       }
       return undefined;
     }
-    case 'Struct': {
+    case 'Struct':
+    case 'ScopeCall': {
       for (const [name, v] of raw.value[1]) {
         const found = unsetPathIn(v, [
           ...prefix,

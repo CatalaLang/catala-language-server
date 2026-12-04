@@ -104,6 +104,13 @@ type Catala_utils.Pos.attr += TestUI
 type Catala_utils.Pos.attr += TestDescription of string
 type Catala_utils.Pos.attr += TestTitle of string
 
+val editor_can_fill :
+  Catala_types_t.editor ->
+  Shared_ast.typed Scopelang.Ast.program ->
+  Scopelang.Ast.scope_var_ty Shared_ast.ScopeVar.Map.t ->
+  bool
+(** Behind [list_entrypoints]'s [for_editor] and the "run with" lens. *)
+
 val list_entrypoints :
   get_prog:
     (Doc_id.doc_id ->
