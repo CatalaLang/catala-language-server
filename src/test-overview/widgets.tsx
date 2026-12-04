@@ -2,7 +2,12 @@ import { type ReactElement } from 'react';
 import { useIntl } from 'react-intl';
 
 import { assertUnreachable } from '../shared/util';
-import { testMacro } from './testUtils';
+import { isGui, testMacro } from './testUtils';
+import { type TestMacro } from './types';
+import { type Filter } from '../FilterPin';
+import { type WebviewApi } from 'vscode-webview';
+import { writeTestsUpMessage } from '../generated/catala_types';
+import { HighlightText } from '../shared/Highlight';
 
 export function SeparationLine(): ReactElement {
   return <div className="separation-line" />;
@@ -90,6 +95,55 @@ export function TestStateIcon({
     default:
       return assertUnreachable(state);
   }
+}
+
+/**
+ * The name of the test file, as a link that opens it: in the test editor for a
+ * GUI test, in the text editor otherwise. The full path is shown on hover.
+ */
+export function TestPath({
+  vscode,
+  test,
+  filters,
+}: {
+  vscode: WebviewApi<unknown>;
+  test: TestMacro;
+  filters: Filter[];
+}): ReactElement {
+  const displayed = test.relative_filename ?? test.filename;
+  // `+ 1` keeps the separator on the directory side, and yields 0 (hence an
+  // empty directory) when the path is a bare file name. Both separators are
+  // looked for, since the fallback path is whatever the host reported.
+  const cut =
+    Math.max(displayed.lastIndexOf('/'), displayed.lastIndexOf('\\')) + 1;
+  const name = displayed.slice(cut);
+  const intl = useIntl();
+  // The link is the only way to open the test: its tooltip tells which editor
+  // it opens, then the full path.
+  const opens = isGui(test)
+    ? intl.formatMessage({ id: 'tooltip.openGui' })
+    : intl.formatMessage({ id: 'generalTests.tooltip.openTextEditor' });
+  return (
+    <a
+      href=""
+      title={`${opens}\n${test.filename}`}
+      onClick={(event) => {
+        event.preventDefault();
+        vscode.postMessage(
+          writeTestsUpMessage(
+            isGui(test)
+              ? { kind: 'OpenInTestEditor', value: test.filename }
+              : {
+                  kind: 'OpenInTextEditor',
+                  value: { value: test.filename },
+                }
+          )
+        );
+      }}
+    >
+      <HighlightText filters={filters} text={name} />
+    </a>
+  );
 }
 
 export function Loading({

@@ -138,8 +138,6 @@
   "generalTests.header.description": "Description",
   "generalTests.header.lastTestDate": "Last test date",
   "generalTests.header.testResult": "Test result",
-  "generalTests.header.gui": "Catala Editor",
-  "generalTests.header.editor": "Text Editor",
   "generalTests.associatedTests": "{count} associated tests",
   "generalTests.otherTests": "Other tests",
   "generalTests.noTestsFound": "No test found",

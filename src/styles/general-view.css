@@ -50,12 +50,6 @@
   text-align: left;
 }
 
-/* Le dossier est atténué pour que le nom du fichier ressorte. */
-.test-list .test-path-directory {
-  opacity: 0.7;
-  font-weight: normal;
-}
-
 .test-list td.descr-column {
   cursor: pointer;
   display: flex;
@@ -110,12 +104,6 @@
   background-color: var(--vscode-list-hoverBackground);
 }
 
-.open-text {
-  padding: 0.2em;
-  border-radius: 15%;
-  transition: background-color 50ms ease-in-out;
-}
-
 .select-test-print .refresh-box {
   cursor: pointer;
   margin-left: auto;
@@ -130,22 +118,6 @@
 
 .select-test-print .refresh.codicon {
   font-size: 2em;
-}
-
-.open-gui {
-  padding: 0.2em;
-  border-radius: 15%;
-  transition: background-color 50ms ease-in-out;
-}
-
-.open-text:hover {
-  cursor: pointer;
-  background-color: var(--vscode-list-hoverBackground);
-}
-
-.open-gui:hover {
-  cursor: pointer;
-  background-color: var(--vscode-list-hoverBackground);
 }
 
 .select-test-print {
