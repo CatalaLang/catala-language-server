@@ -1,6 +1,6 @@
-(test
- (name test)
+(tests
+ (names test scope_calls)
  (package catala-lsp)
- (libraries lib tezt qcheck)
- (modules Test)
- (flags (:standard) -open Lib))
+ (libraries lib catala_types_atd tezt qcheck)
+ (modules Test Scope_calls)
+ (flags (:standard) -open Lib -open Catala_types_atd))
