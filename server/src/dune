@@ -35,7 +35,8 @@
   uri
   re
   catala_types_atd
-  stdlib_aliases)
+  stdlib_aliases
+  testui_types)
  (modules
   (:standard \ Main_lsp Main_dap))
  (preprocess

@@ -883,7 +883,7 @@ class catala_lsp_server =
                    {
                      Catala_types_t.only = None;
                      path = None;
-                     no_lambdas = None;
+                     for_editor = None;
                      no_variables = None;
                    }
           in

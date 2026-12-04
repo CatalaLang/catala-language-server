@@ -1,11 +1,7 @@
 import * as vscode from 'vscode';
 import type { LanguageClient } from 'vscode-languageclient/node';
 
-import type {
-  Entrypoint,
-  EntrypointParamKind,
-  EntrypointsParams,
-} from '../generated/catala_types';
+import type { Entrypoint, EntrypointsParams } from '../generated/catala_types';
 import {
   writeEntrypointsParams,
   readEntrypoints,
@@ -18,17 +14,8 @@ export type CatalaEntrypoint = Omit<Entrypoint, 'range'> & {
 
 export async function listEntrypoints(
   client: LanguageClient,
-  only?: EntrypointParamKind[],
-  path?: string,
-  no_lambdas?: boolean,
-  no_variables?: boolean
+  params: EntrypointsParams
 ): Promise<Array<CatalaEntrypoint>> {
-  const params: EntrypointsParams = {
-    only: (only ??= []),
-    path,
-    no_lambdas,
-    no_variables,
-  };
   let ret: JSON = await client.sendRequest(
     'catala.listEntrypoints',
     writeEntrypointsParams(params)
