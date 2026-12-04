@@ -1,4 +1,4 @@
-import { type ReactElement } from 'react';
+import { type ReactElement, type ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { VscodeTextfield } from '@vscode-elements/react-elements';
@@ -24,6 +24,8 @@ type FilterArg = {
   setSearch: React.Dispatch<React.SetStateAction<string>>;
   filterGui: boolean;
   setFilterGui: React.Dispatch<React.SetStateAction<boolean>>;
+  // The display controls, laid out on the last row of the panel
+  children?: ReactNode;
 };
 
 type ScopeFilterArg = {
@@ -93,6 +95,7 @@ export function FilterPanel({
   setSearch,
   filterGui,
   setFilterGui,
+  children,
 }: FilterArg): ReactElement {
   const intl = useIntl();
   // Restore the default state: GUI-only checkbox checked, no scope selected,
@@ -205,6 +208,7 @@ export function FilterPanel({
           </div>
         </>
       )}
+      {children}
     </div>
   );
 }

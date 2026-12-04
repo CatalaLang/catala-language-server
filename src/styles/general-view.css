@@ -163,17 +163,17 @@
   color: var(--ov-failed);
 }
 
-/* Filters: the search on its own row, the scopes below it, then the GUI
-   checkbox facing the reset. The markup lists them in another order, which
+/* Filters: the search on its own row, the scopes below it, then one row for
+   the display switch, the GUI checkbox, the reset and the reload. The markup lists them in another order, which
    the grid areas put right. */
 
 .box-filter {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-areas:
-    'search search'
-    'scopes scopes'
-    'gui reset';
+    'search search search search'
+    'scopes scopes scopes scopes'
+    'display gui reset reload';
   align-items: center;
   gap: 10px 16px;
 }
@@ -285,10 +285,10 @@
 
 /* Display mode and reload */
 
+/* The display controls sit on the last row of the filters: the wrapper steps
+   aside so that each of them is placed in the grid of the panel. */
 .select-test-print {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  display: contents;
 }
 
 @media (max-width: 640px) {
@@ -303,6 +303,8 @@
 }
 
 .display-mode {
+  grid-area: display;
+  justify-self: start;
   display: inline-flex;
   border: 1px solid var(--ov-border);
   border-radius: var(--ov-radius-control);
@@ -356,7 +358,8 @@
 }
 
 .select-test-print .refresh-box {
-  margin-left: auto;
+  grid-area: reload;
+  justify-self: end;
   border-color: transparent;
 }
 
