@@ -220,6 +220,40 @@ let hash_local_context (ctx : Desugared.Name_resolution.context) : Hash.t =
   % local_var_typs
   % list Ident.hash module_ids
 
+let ensure_stdlib (project : Projects.project) =
+  let root_dir, clerk_config =
+    match project.project_kind with
+    | Clerk { clerk_root_dir; clerk_config } -> clerk_root_dir, clerk_config
+    | No_clerk -> project.project_dir, Clerk_config.default_config
+  in
+  let missing_required_stdlib =
+    match project.project_stdlib with
+    | Some dir -> not (File.exists (dir :> string))
+    | None -> false
+  in
+  if missing_required_stdlib then begin
+    let args =
+      [
+        "start";
+        "--build-dir";
+        File.(root_dir / clerk_config.global.build_dir);
+        "--target-dir";
+        File.(root_dir / clerk_config.global.target_dir);
+      ]
+    in
+    Log.debug (fun m ->
+        m "Stdlib not found - calling `clerk %s`" (String.concat " " args));
+    ignore (File.process_out "clerk" args)
+  end
+
+let load_module_candidates ~get_module_content (project : Projects.project) =
+  ensure_stdlib project;
+  let includes =
+    File.Set.elements project.project_include_dirs |> List.map Global.raw_file
+  in
+  Surface.Parser_driver.load_included_modules Global.options ~includes
+    ~stdlib:project.project_stdlib ~load_module:get_module_content ()
+
 let surface_to_scopelang
     ?resolve_included_file
     ?module_candidates
@@ -230,7 +264,6 @@ let surface_to_scopelang
     options
     project
     k : processing_result =
-  let load_module = get_module_content in
   let open Projects in
   let handle = function
     | Ok r -> r
@@ -253,52 +286,15 @@ let surface_to_scopelang
     Log.debug (fun m -> m "skipping external module interface");
     Server_state.Skipped
   | _ -> (
-    let root_dir, clerk_config =
-      match project.project_kind with
-      | Clerk { clerk_root_dir; clerk_config } -> clerk_root_dir, clerk_config
-      | No_clerk -> project.project_dir, Clerk_config.default_config
-    in
-    let includes = project.project_include_dirs in
-    let build_stdlib_path =
-      File.(root_dir / clerk_config.global.build_dir / "libcatala")
-    in
-    let stdlib = Some (Global.raw_file build_stdlib_path) in
+    let stdlib = project.project_stdlib in
     let module_candidates =
       match module_candidates with
-      | None ->
-        let includes = File.Set.elements includes |> List.map Global.raw_file in
-        Surface.Parser_driver.load_included_modules options ~includes ~stdlib
-          ~load_module ()
-      | Some c -> c
+      | None -> load_module_candidates ~get_module_content project
+      | Some module_candidates -> module_candidates
     in
     let mod_uses, modules =
-      let check k =
-        if File.exists build_stdlib_path then
-          Surface.Parser_driver.load_modules_with_candidates options ~stdlib
-            module_candidates surface
-        else k ()
-      in
-      check
-      @@ fun () ->
-      let cmd, args =
-        ( "clerk",
-          [
-            "start";
-            "--build-dir";
-            File.(root_dir / clerk_config.global.build_dir);
-            "--target-dir";
-            File.(root_dir / clerk_config.global.target_dir);
-          ] )
-      in
-      Log.debug (fun m ->
-          m "Stdlib not found - calling `clerk %s`" (String.concat " " args));
-      let _ = File.process_out cmd args in
-      check
-      @@ fun () ->
-      try
-        Surface.Parser_driver.load_modules_with_candidates options ~stdlib
-          module_candidates surface
-      with e ->
+      (match stdlib with
+      | Some dir when not (File.exists (dir :> string)) ->
         on_error
           {
             Message.kind = Generic;
@@ -309,8 +305,10 @@ let surface_to_scopelang
                    project");
             pos = Some (Pos.from_info (doc_id :> string) 1 1 1 1);
             suggestion = None;
-          };
-        raise e
+          }
+      | _ -> ());
+      Surface.Parser_driver.load_modules_with_candidates options ~stdlib
+        module_candidates surface
     in
     let ctx =
       Desugared.Name_resolution.form_context (surface, mod_uses) modules
@@ -387,7 +385,10 @@ let process
   let get_errors () = !l in
   let on_error e =
     match e with
-    | { Message.kind = Generic; pos = None; _ } -> ()
+    | { Message.kind = Generic; pos = None; _ } ->
+      l :=
+        { e with Message.pos = Some (Pos.from_info (doc_id :> string) 1 1 1 1) }
+        :: !l
     | _ -> l := e :: !l
   in
   let () = Catala_utils.Message.register_lsp_error_notifier on_error in
@@ -417,6 +418,7 @@ let process
     ~resolve_file_content
     ~get_module_content
     document =
+  ensure_stdlib document.project;
   let r =
     process ~resolve_file_content ~get_module_content ?module_candidates
       document
