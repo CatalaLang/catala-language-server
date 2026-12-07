@@ -332,6 +332,12 @@
   font-size: 0.9em;
 }
 
+.scope-call-caption {
+  font-style: italic;
+  opacity: 0.7;
+  margin-bottom: 4px;
+}
+
 /* Wrapper for an active context var override (editor + reset button) */
 .context-var-editor {
   display: flex;
