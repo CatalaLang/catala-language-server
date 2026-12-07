@@ -1,0 +1,14 @@
+> Module Appels_fr
+> Usage de Mois_fr
+
+```catala-metadata
+déclaration champ d'application Calcul:
+  entrée mois_examiné contenu Mois_fr.UnMois
+  entrée naissance contenu date
+  résultat né_ce_mois contenu booléen
+```
+
+```catala
+champ d'application Calcul:
+  définition né_ce_mois égal à mois_examiné.contient_la_date de naissance
+```

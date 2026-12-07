@@ -45,7 +45,7 @@ let editor =
     & info ["editor"] ~docv:"EDITOR"
         ~doc:
           "The editor the test is for: $(b,test) writes the inputs as Catala, \
-           $(b,run-with) passes them as JSON.")
+           $(b,run-with) passes them as JSON, which cannot hold a scope call.")
 
 let cmd_generate =
   Cmd.v

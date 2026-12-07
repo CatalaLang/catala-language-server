@@ -1,0 +1,17 @@
+> Module Month
+
+```catala-metadata
+declaration scope OneMonth:
+  input ref_date content date
+  context lag content duration
+  output first_day content date
+  output includes content boolean depends on d content date
+```
+
+```catala
+scope OneMonth:
+  definition lag equals 0 day
+  definition first_day equals Date.first_day_of_month of (ref_date + lag)
+  definition includes of d equals
+    d >= first_day and d <= Date.last_day_of_month of first_day
+```

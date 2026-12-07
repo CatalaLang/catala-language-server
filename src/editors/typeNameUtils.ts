@@ -21,6 +21,8 @@ export function getTypeName(typ: Typ): string {
   switch (typ.kind) {
     case 'TStruct':
       return extractSimpleName(typ.value.struct_name);
+    case 'TScopeCall':
+      return extractSimpleName(typ.value.scope_name);
     case 'TEnum':
       return extractSimpleName(typ.value.enum_name);
     case 'TArray':
@@ -78,6 +80,11 @@ export function getTypeDisplayName(typ: Typ, intl: IntlShape): string {
       return intl.formatMessage({ id: 'type.tuple' });
     case 'TStruct':
       return extractSimpleName(typ.value.struct_name);
+    case 'TScopeCall':
+      return intl.formatMessage(
+        { id: 'type.scopeCall' },
+        { scope: extractSimpleName(typ.value.scope_name) }
+      );
     case 'TEnum':
       return extractSimpleName(typ.value.enum_name);
     case 'TArrow':

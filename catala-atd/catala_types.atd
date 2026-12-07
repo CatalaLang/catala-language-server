@@ -14,6 +14,9 @@ type typ = [
   | TOption of typ
   | TArray of typ
   | TArrow of (typ list * typ)
+  | TScopeCall of scope_call_declaration
+    (* A scope's results holding a function: only a call builds them, so the
+       test gives the call's inputs. *)
   | TUnset
 ] <ocaml repr="classic">
 
@@ -31,6 +34,11 @@ type struct_declaration = {
 type scope_input = {
   typ: typ;
   is_context: bool;
+}
+
+type scope_call_declaration = {
+  scope_name: string;
+  inputs: (string * scope_input) list <json repr="object"> <ts repr="map">;
 }
 
 type scope_def = {
@@ -74,6 +82,8 @@ type runtime_value_raw = [
   | Enum of (enum_declaration * (string * runtime_value option))
   | Struct of (struct_declaration * (string * runtime_value) list <json repr="object"> <ts repr="map">)
   | Array of runtime_value list <ocaml repr="array">
+  | ScopeCall of (scope_call_declaration * (string * runtime_value) list <json repr="object"> <ts repr="map">)
+    (* A context variable left to its default is NotOverridden. *)
   | Unset
     (* Regular input (is_context = false): "not yet provided".
        Must be filled by the user before running a test. Printed as
@@ -468,8 +478,8 @@ type entrypoint_param_kind = [
 ]
 
 type editor = [
-  | TestEditor (* writes Catala *)
-  | RunWith (* passes JSON *)
+  | TestEditor (* writes Catala, calls included *)
+  | RunWith (* passes JSON, which cannot hold a call *)
 ]
 
 type entrypoints_params = {

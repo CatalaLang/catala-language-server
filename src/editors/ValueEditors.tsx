@@ -270,6 +270,7 @@ export default function ValueEditor(props: Props): ReactElement {
       editor = <i>Unimplemented Tuple type</i>;
       break;
     case 'TArrow':
+    case 'TScopeCall':
     case 'TUnit':
     case 'TUnset':
       editor = <i>Unsupported type</i>;

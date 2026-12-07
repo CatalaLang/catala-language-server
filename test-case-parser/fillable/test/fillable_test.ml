@@ -17,6 +17,7 @@ open Shared_ast
 
 let t x : typ = x, Pos.void
 let int = t (TLit TInt)
+let date = t (TLit TDate)
 let fn = t (TArrow ([int], int))
 let name s = s, Pos.void
 let struct_ s fields = StructName.fresh [] (name s), fields
@@ -28,6 +29,15 @@ let fields l =
 
 let with_fn = struct_ "With_fn" (fields ["f", fn])
 
+(* The result types of three scopes: [Month] takes a date, [Apply] a function;
+   both give a function. [Plain] gives an integer. *)
+let month = ScopeName.fresh [] (name "Month")
+let month_out = struct_ "Month" (fields ["includes", fn])
+let apply = ScopeName.fresh [] (name "Apply")
+let apply_out = struct_ "Apply" (fields ["g", fn])
+let plain = ScopeName.fresh [] (name "Plain")
+let plain_out = struct_ "Plain" (fields ["y", int])
+
 let colour =
   ( EnumName.fresh [] (name "Colour"),
     List.fold_left
@@ -37,11 +47,31 @@ let colour =
       ["Red", t (TLit TUnit); "Grey", int] )
 
 let decl_ctx =
+  let info (out, _) =
+    {
+      in_struct_name = StructName.fresh [] (name "in");
+      out_struct_name = out;
+      out_struct_fields = ScopeVar.Map.empty;
+      visibility = Public;
+    }
+  in
   {
     Program.empty_ctx with
-    ctx_structs = StructName.Map.singleton (fst with_fn) (snd with_fn);
+    ctx_structs =
+      List.fold_left
+        (fun m (n, f) -> StructName.Map.add n f m)
+        StructName.Map.empty
+        [with_fn; month_out; apply_out; plain_out];
     ctx_enums = EnumName.Map.singleton (fst colour) (snd colour);
+    ctx_scopes =
+      ScopeName.Map.of_list
+        [month, info month_out; apply, info apply_out; plain, info plain_out];
   }
+
+let scope_inputs s =
+  if ScopeName.equal s month then Some [date]
+  else if ScopeName.equal s apply then Some [fn]
+  else None
 
 let ( !! ) (n, _) = t (TStruct n)
 
@@ -56,6 +86,10 @@ let table =
       true,
       true,
       true );
+    "a scope's results, taking a date", !!month_out, true, false, false;
+    "a scope's results, taking a function", !!apply_out, false, false, false;
+    "a scope's results holding no function", !!plain_out, true, true, true;
+    "a list of a scope's results", t (TArray !!month_out), true, false, false;
   ]
 
 let () =
@@ -66,7 +100,7 @@ let () =
         List.filter_map
           (fun (what, ty, enter, run_with, expect) ->
             let enter_in editor =
-              Fillable.why_not_input editor decl_ctx ty = None
+              Fillable.why_not_input editor decl_ctx ~scope_inputs ty = None
             in
             let got =
               ( enter_in Fillable.Test_editor,

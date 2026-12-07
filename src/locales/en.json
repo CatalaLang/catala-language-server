@@ -55,6 +55,7 @@
   "type.tuple": "tuple",
   "type.array": "{baseType} array",
   "type.optional": "optional {baseType}",
+  "type.scopeCall": "result of {scope}",
   "type.unset": "unset",
   "option.absent": "Absent",
   "option.present": "Present",

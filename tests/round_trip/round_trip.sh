@@ -145,6 +145,30 @@ refuses partial-read test_flags.catala_en 'rule'
 refuses read test_local.catala_en 'names no module'
 refuses list-scopes fn.catala_en 'function type'
 refuses partial-read test_lists.catala_en 'mixing'
+# a context variable set in a call is kept, and left out when not overridden
+written=$(cd "$ref_scratch" && catala testcase read test_calls.catala_en | catala testcase write -l en)
+echo "$written" | grep -q -- '-- k: 2' \
+    || { echo "FAIL: a call's context variable was not written back: $written"; exit 1; }
+out=$(cd "$ref_scratch" && catala testcase generate calls.catala_en --scope Gives 2>&1)
+echo "$out" | grep -q "a scope's results (s)" \
+    || { echo "FAIL: a scope-typed output should be refused: $out"; exit 1; }
+# a plain input missing from a call reads as unset (Catala rejects it only at dcalc)
+sed 's/{ -- x: 1 -- k: 2 }/{ -- k: 2 }/' "$ref_scratch/test_calls.catala_en" > "$ref_scratch/test_call_missing.catala_en"
+written=$(cd "$ref_scratch" && catala testcase read test_call_missing.catala_en | catala testcase write -l en)
+echo "$written" | grep -q -- '-- x: impossible' \
+    || { echo "FAIL: a call's missing input was not read as unset: $written"; exit 1; }
+# results holding no function stay a struct literal
+written=$(cd "$ref_scratch" && catala testcase read test_plain_results.catala_en | catala testcase write -l en)
+echo "$written" | grep -q 'Calls.Plain { -- y: 5 }' \
+    || { echo "FAIL: a scope's plain results were not read as a struct: $written"; exit 1; }
+# drift: an input added to a called scope is a new field of the call
+sed -i 's/  input x content integer/  input x content integer\n  input x2 content integer/' "$ref_scratch/calls.catala_en"
+( cd "$ref_scratch" && clerk start >/dev/null 2>&1 )
+( cd "$ref_scratch" && catala testcase rebuild test_calls.catala_en 2>/dev/null ) \
+  | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const t=(Array.isArray(d)?d[1]:d).tests[0];
+      const by={};for(const c of t.outcomes){by[c.path.map((p)=>p[1]).join(".")]=Array.isArray(c.outcome)?c.outcome[0]:c.outcome;}
+      if(by["s"]!=="Partial"||by["s.x2"]!=="WasUnset"){console.error("FAIL: an input added to a called scope: "+JSON.stringify(by));process.exit(1);}' \
+  || exit 1
 # the writer on values that do not fit: a refusal, and a dropped override
 json=$(cd "$ref_scratch" && catala testcase read test_moods.catala_en)
 bad=$(echo "$json" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));d[0].test_inputs.shade.value.value.value[1][1][0]="Purple";process.stdout.write(JSON.stringify(d))')

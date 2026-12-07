@@ -1,0 +1,22 @@
+> Module Scope_calls
+> Using Month
+
+```catala-metadata
+declaration structure Event:
+  data period content Month.OneMonth
+  data on content date
+
+declaration scope Check:
+  input period content Month.OneMonth
+  input events content list of Event
+  output in_period content boolean
+  output events_in_their_period content integer
+```
+
+```catala
+scope Check:
+  definition in_period equals
+    exists e among events such that period.includes of e.on
+  definition events_in_their_period equals
+    number of (list of e among events such that e.period.includes of e.on)
+```

@@ -1,0 +1,12 @@
+> Using Calls
+
+```catala
+#[test]
+#[testcase.testui]
+declaration scope Plain_p:
+  output uses scope Calls.UsesPlain
+
+scope Plain_p:
+  definition uses.p equals Calls.Plain { -- y: 5 }
+  assertion (uses.z = 5)
+```

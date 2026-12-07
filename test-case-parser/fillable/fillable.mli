@@ -18,10 +18,20 @@
 open Shared_ast
 
 type editor =
-  | Test_editor  (** Writes Catala. *)
-  | Run_with  (** Passes JSON. *)
+  | Test_editor  (** Writes Catala, calls included. *)
+  | Run_with  (** Passes JSON, which cannot hold a call. *)
 
-val why_not_input : editor -> decl_ctx -> typ -> string option
-(** [None] when the user can, else why. *)
+val why_not_input :
+  editor ->
+  decl_ctx ->
+  scope_inputs:(ScopeName.t -> typ list option) ->
+  typ ->
+  string option
+(** [None] when the user can, else why. A call can be entered when the called
+    scope's inputs can ([scope_inputs]: [None] if unknown). *)
 
 val why_not_output : decl_ctx -> typ -> string option
+
+val scope_to_call : decl_ctx -> StructName.t -> ScopeName.t option
+(** The scope to call to build a value of this struct: a scope's results with an
+    output declared [depends on] hold a function, which no literal can write. *)
