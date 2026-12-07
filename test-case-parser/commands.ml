@@ -74,7 +74,6 @@ let write_stdout f arg =
   f buf arg;
   Buffer.output_buffer stdout buf
 
-let print_test test = write_stdout J.write_test test
 let print_tests test = write_stdout J.write_test_list test
 
 let read_program includes path_to_build options =

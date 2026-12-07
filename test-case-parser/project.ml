@@ -93,26 +93,6 @@ let lookup_include_dirs ?buffer_path options =
     (include_dirs :> string list);
   path_to_build, include_dirs
 
-let build_dir_rel ?buffer_path options =
-  (* Otherwise, lookup for the toml *)
-  let f dir =
-    let dir =
-      if Filename.is_relative dir then
-        if dir = "." then Sys.getcwd () else File.(Sys.getcwd () / dir)
-      else to_relative dir
-    in
-    lookup_clerk_toml dir
-    |> function
-    | None -> None
-    | Some (_config, rel) -> Some (to_relative File.(dir / rel))
-  in
-  match options.Global.input_src with
-  | FileName file | Contents (_, file) -> f (Filename.dirname file)
-  | Stdin _ -> (
-    match buffer_path with
-    | None -> f (Sys.getcwd ())
-    | Some buffer_path -> f (Filename.dirname buffer_path))
-
 exception Unsupported of string
 
 let unsupported fmt = Format.ksprintf (fun msg -> raise (Unsupported msg)) fmt

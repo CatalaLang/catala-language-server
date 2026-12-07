@@ -283,9 +283,6 @@ let make_error_handler () =
           (Range.Map.singleton range { range; lsp_error = None; diag })
           !m )
 
-let add_diagnostics ({ St.diagnostics; _ } as server_state) new_diags =
-  St.{ server_state with diagnostics = merge_diags new_diags diagnostics }
-
 let process_affected_files
     project
     possibly_affected_files
