@@ -45,11 +45,6 @@ let struct_header = function
 let struct_data = function `En -> "data" | `Fr -> "donnée" | `Pl -> "dane"
 let content = function `En -> "content" | `Fr -> "contenu" | `Pl -> "typu"
 
-let depends_on = function
-  | `En -> "depends on"
-  | `Fr -> "dépend de"
-  | `Pl -> "zależy od"
-
 let enum_s = function
   | `En -> "enumeration"
   | `Fr -> "énumération"
