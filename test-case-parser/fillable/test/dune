@@ -1,0 +1,4 @@
+(test
+ (name fillable_test)
+ (package catala-lsp)
+ (libraries fillable catala.catala_utils catala.shared_ast tezt))

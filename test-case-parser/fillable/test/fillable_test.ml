@@ -1,0 +1,88 @@
+(* This file is part of the Catala project. Copyright (C) 2026 Inria.
+
+   Licensed under the Apache License, Version 2.0 (the "License"); you may not
+   use this file except in compliance with the License. You may obtain a copy of
+   the License at
+
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+   WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+   License for the specific language governing permissions and limitations under
+   the License. *)
+
+open Catala_utils
+open Shared_ast
+
+let t x : typ = x, Pos.void
+let int = t (TLit TInt)
+let fn = t (TArrow ([int], int))
+let name s = s, Pos.void
+let struct_ s fields = StructName.fresh [] (name s), fields
+
+let fields l =
+  List.fold_left
+    (fun m (f, ty) -> StructField.Map.add (StructField.fresh (name f)) ty m)
+    StructField.Map.empty l
+
+let with_fn = struct_ "With_fn" (fields ["f", fn])
+
+let colour =
+  ( EnumName.fresh [] (name "Colour"),
+    List.fold_left
+      (fun m (c, ty) ->
+        EnumConstructor.Map.add (EnumConstructor.fresh (name c)) ty m)
+      EnumConstructor.Map.empty
+      ["Red", t (TLit TUnit); "Grey", int] )
+
+let decl_ctx =
+  {
+    Program.empty_ctx with
+    ctx_structs = StructName.Map.singleton (fst with_fn) (snd with_fn);
+    ctx_enums = EnumName.Map.singleton (fst colour) (snd colour);
+  }
+
+let ( !! ) (n, _) = t (TStruct n)
+
+(* type, enter in the test editor, enter in "run with", expect *)
+let table =
+  [
+    "integer", int, true, true, true;
+    "a function", fn, false, false, false;
+    "a struct holding a function", !!with_fn, false, false, false;
+    ( "an enum, a constructor without payload",
+      t (TEnum (fst colour)),
+      true,
+      true,
+      true );
+  ]
+
+let () =
+  Tezt.Test.register ~__FILE__
+    ~title:"what a user can enter, in each editor, or expect"
+    ~tags:["unit"; "fillable"] (fun () ->
+      let wrong =
+        List.filter_map
+          (fun (what, ty, enter, run_with, expect) ->
+            let enter_in editor =
+              Fillable.why_not_input editor decl_ctx ty = None
+            in
+            let got =
+              ( enter_in Fillable.Test_editor,
+                enter_in Fillable.Run_with,
+                Fillable.why_not_output decl_ctx ty = None )
+            in
+            if got = (enter, run_with, expect) then None
+            else
+              let e, r, x = got in
+              Some
+                (Printf.sprintf
+                   "%s: test editor %b (expected %b), run with %b (expected \
+                    %b), expect %b (expected %b)"
+                   what e enter r run_with x expect))
+          table
+      in
+      if wrong <> [] then Tezt.Test.fail "%s" (String.concat "\n" wrong);
+      Lwt.return_unit);
+  Tezt.Test.run ()

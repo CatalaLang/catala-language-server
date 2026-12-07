@@ -21,6 +21,7 @@ open Project
 open Model
 
 let get_scope_test
+    ~editor
     (prg : I.program)
     (testing_scope : string)
     (tested_scope : ScopeName.t)
@@ -39,7 +40,7 @@ let get_scope_test
         prg.program_root
         (ScopeName.path tested_scope)
     in
-    get_scope_def prg
+    get_scope_def ~editor prg
       (ScopeName.Map.find tested_scope modul.module_scopes)
       ~tested_module
   in
@@ -206,6 +207,7 @@ let generate_test
     ?(enforce_module = true)
     ?(testing_scope = tested_scope ^ "_test")
     ?(with_default_values = false)
+    ~editor
     ?program
     include_dirs
     options =
@@ -231,7 +233,9 @@ let generate_test
       | None -> Some (ModuleName.fresh ("no_module", Pos.void))
       | Some m -> Some m
   in
-  let test = get_scope_test prg testing_scope tested_scope ~tested_module in
+  let test =
+    get_scope_test ~editor prg testing_scope tested_scope ~tested_module
+  in
   let test =
     (* As our root module is not the test file but the scope's file (which is
        not the case for read), qualified name do not have the expected module
@@ -273,10 +277,11 @@ let generate_cmd
     include_dirs
     options
     with_default_values
-    enforce_module =
+    enforce_module
+    editor =
   print_tests
     [
-      generate_test ~with_default_values tested_scope ?testing_scope
+      generate_test ~with_default_values ~editor tested_scope ?testing_scope
         include_dirs options ~enforce_module;
     ]
 
@@ -359,7 +364,7 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
     | m :: _ -> Some m
   in
   let base_test =
-    get_scope_test ~tested_module prg
+    get_scope_test ~editor:Fillable.Test_editor ~tested_module prg
       (ScopeName.to_string testing_scope_name)
       tested_scope
   in
@@ -747,7 +752,8 @@ let run_with_inputs
     retrieve_program include_dirs options tested_scope_name
   in
   let test =
-    get_scope_test desugared_prg "<abstract>" scope_name
+    get_scope_test ~editor:Fillable.Run_with desugared_prg "<abstract>"
+      scope_name
       ~tested_module:(Some (ModuleName.fresh ("abstract", Pos.void)))
   in
   let input_expr =
@@ -995,7 +1001,10 @@ let list_scopes include_dirs options =
             (* We do not consider no-input scopes *)
             None
           else
-            try Some (get_scope_def prg sc ~tested_module:module_name)
+            try
+              Some
+                (get_scope_def ~editor:Fillable.Test_editor prg sc
+                   ~tested_module:module_name)
             with _ -> None))
       modul.module_scopes
     |> ScopeName.Map.bindings

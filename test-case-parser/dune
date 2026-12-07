@@ -9,7 +9,8 @@
   catala.clerk_utils
   re
   unix
-  stdlib_aliases)
+  stdlib_aliases
+  fillable)
  (flags
   (:standard -open Catala_types_atd)))
 
@@ -27,6 +28,7 @@
   atdgen-runtime
   catala_types_atd
   catala-lsp.stdlib_aliases
+  catala-lsp.fillable
   testcase_lib))
 
 (install

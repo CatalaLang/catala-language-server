@@ -467,6 +467,11 @@ type entrypoint_param_kind = [
   | InputScope
 ]
 
+type editor = [
+  | TestEditor (* writes Catala *)
+  | RunWith (* passes JSON *)
+]
+
 type entrypoints_params = {
   ?only : entrypoint_param_kind list option ;
   ?path : string option ;

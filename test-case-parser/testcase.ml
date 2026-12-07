@@ -36,6 +36,17 @@ let enforce_module =
     & info ["enforce-module"]
         ~doc:"Ensure that the tested scope is part of a Catala module.")
 
+let editor =
+  Arg.(
+    value
+    & opt
+        (enum ["test", Fillable.Test_editor; "run-with", Fillable.Run_with])
+        Fillable.Test_editor
+    & info ["editor"] ~docv:"EDITOR"
+        ~doc:
+          "The editor the test is for: $(b,test) writes the inputs as Catala, \
+           $(b,run-with) passes them as JSON.")
+
 let cmd_generate =
   Cmd.v
     Cmd.(
@@ -44,14 +55,15 @@ let cmd_generate =
           "Generate the test structure from the given scope in the given \
            program, and print it to stdout in JSON.")
     Term.(
-      const (fun a b c d e ->
+      const (fun a b c d e f ->
           Project.guarded (fun () ->
-              Commands.generate_cmd ?testing_scope:None a b c d e))
+              Commands.generate_cmd ?testing_scope:None a b c d e f))
       $ Cli.Flags.ex_scope
       $ Cli.Flags.include_dirs
       $ Cli.Flags.Global.options
       $ with_defaults
-      $ enforce_module)
+      $ enforce_module
+      $ editor)
 
 let cmd_read =
   Cmd.v

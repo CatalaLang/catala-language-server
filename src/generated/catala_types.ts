@@ -414,6 +414,10 @@ export type EntrypointParamKind =
 | { kind: 'NoInputScope' }
 | { kind: 'InputScope' }
 
+export type Editor =
+| { kind: 'TestEditor' }
+| { kind: 'RunWith' }
+
 export type EntrypointsParams = {
   only?: EntrypointParamKind[];
   path?: string;
@@ -1876,6 +1880,27 @@ export function readEntrypointParamKind(x: any, context: any = x): EntrypointPar
       return { kind: 'InputScope' }
     default:
       _atd_bad_json('EntrypointParamKind', x, context)
+      throw new Error('impossible')
+  }
+}
+
+export function writeEditor(x: Editor, context: any = x): any {
+  switch (x.kind) {
+    case 'TestEditor':
+      return 'TestEditor'
+    case 'RunWith':
+      return 'RunWith'
+  }
+}
+
+export function readEditor(x: any, context: any = x): Editor {
+  switch (x) {
+    case 'TestEditor':
+      return { kind: 'TestEditor' }
+    case 'RunWith':
+      return { kind: 'RunWith' }
+    default:
+      _atd_bad_json('Editor', x, context)
       throw new Error('impossible')
   }
 }

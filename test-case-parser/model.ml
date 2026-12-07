@@ -394,17 +394,41 @@ let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
   |> ModuleName.Set.elements
   |> List.map ModuleName.to_string
 
-let get_scope_def (prg : I.program) (sc : I.scope) ~tested_module : O.scope_def
-    =
+let get_scope_def
+    ~(editor : Fillable.editor)
+    (prg : I.program)
+    (sc : I.scope)
+    ~tested_module : O.scope_def =
   let lang = prg.program_lang in
   let decl_ctx = prg.program_ctx in
   let module_name = ModuleName.to_string tested_module in
   let info = ScopeName.Map.find sc.scope_uid decl_ctx.ctx_scopes in
+  I.ScopeDef.Map.iter
+    (fun ((v, _), kind) (sdef : I.scope_def) ->
+      match kind with
+      | I.ScopeDef.SubScopeInput _ -> ()
+      | Var _ -> (
+        let name = ScopeVar.to_string v in
+        let ty = sdef.scope_def_typ in
+        let refuse why =
+          raise (Unsupported (Printf.sprintf "%s (%s)" why name))
+        in
+        (if Mark.remove sdef.scope_def_io.io_input <> Catala_runtime.NoInput
+         then
+           match Fillable.why_not_input editor decl_ctx ty with
+           | Some why -> refuse why
+           | None -> ());
+        if Mark.remove sdef.scope_def_io.io_output then
+          match Fillable.why_not_output decl_ctx ty with
+          | Some why -> refuse why
+          | None -> ()))
+    sc.I.scope_defs;
+  let outputs = (get_struct lang decl_ctx info.out_struct_name).fields in
   {
     O.name = ScopeName.base sc.scope_uid;
     module_name;
     inputs = scope_inputs lang decl_ctx sc;
-    outputs = (get_struct lang decl_ctx info.out_struct_name).fields;
+    outputs;
     module_deps = retrieve_scope_module_deps prg sc;
   }
 

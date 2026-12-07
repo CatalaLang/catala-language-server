@@ -1,0 +1,4 @@
+(library
+ (name fillable)
+ (public_name catala-lsp.fillable)
+ (libraries catala.catala_utils catala.shared_ast))
