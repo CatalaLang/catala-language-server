@@ -1065,52 +1065,38 @@ let list_file_entrypoints doc_id prg module_scopes : entrypoint list =
     prg.program_scopes []
   |> List.rev
 
-let has_no_lambda
-    (prg : Shared_ast.typed Scopelang.Ast.program)
-    (e : entrypoint) =
-  let rec has_no_lambda (typ : Shared_ast.typ) : bool =
-    let open Shared_ast in
-    match Mark.remove typ with
-    | TLit _ -> true
-    | TArrow _ -> false
-    | TTuple tl -> List.for_all has_no_lambda tl
-    | TStruct sname ->
-      let strct = StructName.Map.find sname prg.program_ctx.ctx_structs in
-      StructField.Map.for_all (fun _ typ -> has_no_lambda typ) strct
-    | TEnum enum ->
-      let enum = EnumName.Map.find enum prg.program_ctx.ctx_enums in
-      EnumConstructor.Map.for_all (fun _ typ -> has_no_lambda typ) enum
-    | TArray ty | TDefault ty | TOption ty -> has_no_lambda ty
-    | TVar _ -> true
-    | TAbstract _ -> true
-    | TForAll m ->
-      let _, ty = Bindlib.unmbind m in
-      has_no_lambda ty
-    | TError | TClosureEnv -> assert false
+let editor_can_fill editor (desugared : Desugared.Ast.program) scope =
+  let editor : Fillable.editor =
+    match editor with `TestEditor -> Test_editor | `RunWith -> Run_with
   in
+  match
+    Shared_ast.ScopeName.Map.find_opt scope desugared.program_root.module_scopes
+  with
+  | Some sc -> Fillable.why_not editor desugared sc = None
+  | None ->
+    (* Hiding it would pass for "cannot fill". *)
+    Format.kasprintf failwith "%s: scope %a missing from the desugared program"
+      (Pos.to_string_short (Mark.get (Shared_ast.ScopeName.get_info scope)))
+      Shared_ast.ScopeName.format scope
+
+let editor_accepts editor desugared (e : entrypoint) =
   match e with
   | { kind = Test _; _ } -> false
-  | { kind = NoInputScope { output_vars; _ }; _ } ->
-    List.map snd output_vars |> List.for_all has_no_lambda
-  | { kind = InputScope { input_vars; output_vars; _ }; _ } ->
-    List.map (fun (_, ty, _) -> ty) input_vars |> List.for_all has_no_lambda
-    && List.map snd output_vars |> List.for_all has_no_lambda
+  | { kind = NoInputScope { scopename; _ } | InputScope { scopename; _ }; _ } ->
+    editor_can_fill editor desugared scopename
 
 let list_entrypoints
     ~(get_prog :
        Doc_id.t ->
-       (Shared_ast.typed Scopelang.Ast.program
-       * Desugared.Ast.scope Shared_ast.ScopeName.Map.t)
-       option
+       (Shared_ast.typed Scopelang.Ast.program * Desugared.Ast.program) option
        Lwt.t)
     (project : project)
     (params : Catala_types_t.entrypoints_params) :
     Catala_types_t.entrypoints Lwt.t =
   let open Lwt.Syntax in
-  let { Catala_types_t.only; path; no_lambdas; no_variables } = params in
+  let { Catala_types_t.only; path; no_variables; _ } = params in
   let only = Option.value ~default:[] only in
   let path = Option.value ~default:project.project_dir path in
-  let no_lambdas = Option.value ~default:false no_lambdas in
   let no_variables = Option.value ~default:false no_variables in
   let include_gui = only = [] || List.mem `GUI only in
   let include_test = only = [] || List.mem `Test only in
@@ -1136,7 +1122,7 @@ let list_entrypoints
       let* prg = get_prog doc_id in
       match prg with
       | None -> Lwt.return_nil
-      | Some (p, module_scope) -> Lwt.return [doc_id, p, module_scope]
+      | Some (p, desugared) -> Lwt.return [doc_id, p, desugared]
     else
       let filtered_files =
         List.filter_map
@@ -1152,22 +1138,23 @@ let list_entrypoints
         (fun doc_id ->
           let* prg = get_prog doc_id in
           Lwt.return
-            (Option.bind prg (fun (prg, module_scope) ->
-                 Some (doc_id, prg, module_scope))))
+            (Option.bind prg (fun (prg, desugared) ->
+                 Some (doc_id, prg, desugared))))
         filtered_files
   in
   let entrypoints =
     List.concat_map
-      (fun (doc_id, prg, module_scope) ->
+      (fun (doc_id, prg, (desugared : Desugared.Ast.program)) ->
         List.map (fun x -> prg.Scopelang.Ast.program_ctx, x)
         @@
         let entrypoints =
-          list_file_entrypoints doc_id prg module_scope
+          list_file_entrypoints doc_id prg desugared.program_root.module_scopes
           |> List.filter filter_entrypoint
         in
-        if no_lambdas then
-          List.filter (fun ep -> has_no_lambda prg ep) entrypoints
-        else entrypoints)
+        match params.for_editor with
+        | Some editor ->
+          List.filter (editor_accepts editor desugared) entrypoints
+        | None -> entrypoints)
       files_and_prog
   in
   Lwt.return (List.map (entrypoint_to_json ~no_variables) entrypoints)

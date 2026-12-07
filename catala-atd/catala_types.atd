@@ -485,6 +485,7 @@ type editor = [
 type entrypoints_params = {
   ?only : entrypoint_param_kind list option ;
   ?path : string option ;
-  ?no_lambdas : bool option ;
+  ?for_editor : editor option ;
+    (* Only the entrypoints this editor can fill. *)
   ?no_variables : bool option ;
 }

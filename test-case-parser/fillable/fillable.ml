@@ -85,3 +85,58 @@ let why_not_input editor decl_ctx ~scope_inputs =
   | Run_with -> why_not_typ decl_ctx
 
 let why_not_output decl_ctx = why_not_typ decl_ctx
+
+module I = Desugared.Ast
+
+let all_scopes (prg : I.program) =
+  let add (m : I.modul) acc =
+    ScopeName.Map.union (fun _ sc _ -> Some sc) m.module_scopes acc
+  in
+  ModuleName.Map.fold
+    (fun _ m acc -> add m acc)
+    prg.program_modules
+    (add prg.program_root ScopeName.Map.empty)
+
+(* Desugared, not Scopelang: Scopelang wraps a context variable's type in a
+   default, the user enters the declared type. *)
+let io_vars (scope : I.scope) =
+  I.ScopeDef.Map.fold
+    (fun ((v, _), kind) (sdef : I.scope_def) acc ->
+      match kind with
+      | I.ScopeDef.SubScopeInput _ -> acc
+      | I.ScopeDef.Var _ ->
+        let is_input =
+          match Mark.remove sdef.scope_def_io.io_input with
+          | NoInput -> false
+          | OnlyInput | Reentrant -> true
+        in
+        let is_output = Mark.remove sdef.scope_def_io.io_output in
+        if is_input || is_output then
+          (ScopeVar.to_string v, sdef.scope_def_typ, is_input, is_output) :: acc
+        else acc)
+    scope.scope_defs []
+  |> List.rev
+
+let io_typs ~outputs scope =
+  List.filter_map
+    (fun (_, ty, is_input, is_output) ->
+      if is_input || (outputs && is_output) then Some ty else None)
+    (io_vars scope)
+
+let why_not editor (prg : I.program) (scope : I.scope) =
+  let scopes = all_scopes prg in
+  let scope_inputs s =
+    Option.map (io_typs ~outputs:false) (ScopeName.Map.find_opt s scopes)
+  in
+  List.find_map
+    (fun (name, ty, is_input, is_output) ->
+      let why =
+        match
+          if is_input then why_not_input editor prg.program_ctx ~scope_inputs ty
+          else None
+        with
+        | None when is_output -> why_not_output prg.program_ctx ty
+        | why -> why
+      in
+      Option.map (fun why -> Printf.sprintf "%s (%s)" why name) why)
+    (io_vars scope)

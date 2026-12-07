@@ -875,7 +875,7 @@ class catala_lsp_server =
                    {
                      Catala_types_t.only = None;
                      path = None;
-                     no_lambdas = None;
+                     for_editor = None;
                      no_variables = None;
                    }
           in
@@ -888,7 +888,7 @@ class catala_lsp_server =
                   |> function
                   | Some { last_valid_result = Some { prg; desugared; _ }; _ }
                     ->
-                    Lwt.return_some (prg, desugared.program_root.module_scopes)
+                    Lwt.return_some (prg, desugared)
                   | _ -> (
                     let*? project_file =
                       Lwt.return
@@ -909,9 +909,7 @@ class catala_lsp_server =
                     in
                     match validation_result with
                     | Skipped | Faulty _ | Partial _ -> Lwt.return_none
-                    | Valid (_, r) ->
-                      Lwt.return_some
-                        (r.prg, r.desugared.program_root.module_scopes))
+                    | Valid (_, r) -> Lwt.return_some (r.prg, r.desugared))
                 in
                 list_entrypoints ~get_prog project params)
               all_projects

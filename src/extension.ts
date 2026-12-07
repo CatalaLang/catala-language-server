@@ -250,15 +250,13 @@ async function selectScope(with_inputs: boolean): Promise<RunArgs | undefined> {
     );
     return undefined;
   }
-  const entrypoints: Array<CatalaEntrypoint> = await listEntrypoints(
-    client,
-    with_inputs
+  const entrypoints: Array<CatalaEntrypoint> = await listEntrypoints(client, {
+    only: with_inputs
       ? [{ kind: 'InputScope' }]
       : [{ kind: 'Test' }, { kind: 'NoInputScope' }],
-    undefined,
-    false,
-    with_inputs ? false : true
-  );
+    for_editor: with_inputs ? { kind: 'RunWith' } : undefined,
+    no_variables: !with_inputs,
+  });
   const uniq_sorted_files: vscode.QuickPickItem[] = Array.from(
     new Set(entrypoints.map((file) => file.path))
   )
@@ -368,13 +366,12 @@ vscode.commands.registerCommand('catala.runScope', runScope);
 async function listTestableScopes(
   path: string
 ): Promise<Array<{ path: string; scopes: string[] }>> {
-  const entrypoints = await listEntrypoints(
-    client,
-    [{ kind: 'InputScope' }],
+  const entrypoints = await listEntrypoints(client, {
+    only: [{ kind: 'InputScope' }],
     path,
-    true,
-    true
-  );
+    for_editor: { kind: 'TestEditor' },
+    no_variables: true,
+  });
   let m: Map<string, string[]> = new Map();
   entrypoints.forEach((e) => {
     if (e.entrypoint.kind == 'InputScope') {

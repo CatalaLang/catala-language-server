@@ -428,7 +428,7 @@ export type Editor =
 export type EntrypointsParams = {
   only?: EntrypointParamKind[];
   path?: string;
-  no_lambdas?: boolean;
+  for_editor?: Editor;
   no_variables?: boolean;
 }
 
@@ -1938,7 +1938,7 @@ export function writeEntrypointsParams(x: EntrypointsParams, context: any = x): 
   return {
     'only': _atd_write_optional_field(_atd_write_array(writeEntrypointParamKind), x.only, x),
     'path': _atd_write_optional_field(_atd_write_string, x.path, x),
-    'no_lambdas': _atd_write_optional_field(_atd_write_bool, x.no_lambdas, x),
+    'for_editor': _atd_write_optional_field(writeEditor, x.for_editor, x),
     'no_variables': _atd_write_optional_field(_atd_write_bool, x.no_variables, x),
   };
 }
@@ -1947,7 +1947,7 @@ export function readEntrypointsParams(x: any, context: any = x): EntrypointsPara
   return {
     only: _atd_read_optional_field(_atd_read_array(readEntrypointParamKind), x['only'], x),
     path: _atd_read_optional_field(_atd_read_string, x['path'], x),
-    no_lambdas: _atd_read_optional_field(_atd_read_bool, x['no_lambdas'], x),
+    for_editor: _atd_read_optional_field(readEditor, x['for_editor'], x),
     no_variables: _atd_read_optional_field(_atd_read_bool, x['no_variables'], x),
   };
 }

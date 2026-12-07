@@ -1,0 +1,14 @@
+> Module Month
+
+```catala-metadata
+declaration scope OneMonth:
+  input ref_date content date
+  output includes content boolean depends on d content date
+```
+
+```catala
+scope OneMonth:
+  definition includes of d equals
+    d >= Date.first_day_of_month of ref_date
+    and d <= Date.last_day_of_month of ref_date
+```

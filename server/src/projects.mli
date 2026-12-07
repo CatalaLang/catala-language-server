@@ -104,12 +104,18 @@ type Catala_utils.Pos.attr += TestUI
 type Catala_utils.Pos.attr += TestDescription of string
 type Catala_utils.Pos.attr += TestTitle of string
 
+val editor_can_fill :
+  Catala_types_t.editor ->
+  Desugared.Ast.program ->
+  Shared_ast.ScopeName.t ->
+  bool
+(** Behind [list_entrypoints]'s [for_editor] and the "run with" lens. Fails on a
+    scope that is not in the program's root module. *)
+
 val list_entrypoints :
   get_prog:
     (Doc_id.doc_id ->
-    (Shared_ast.typed Scopelang.Ast.program
-    * Desugared.Ast.scope Shared_ast.ScopeName.Map.t)
-    option
+    (Shared_ast.typed Scopelang.Ast.program * Desugared.Ast.program) option
     Lwt.t) ->
   project ->
   Catala_types_t.entrypoints_params ->

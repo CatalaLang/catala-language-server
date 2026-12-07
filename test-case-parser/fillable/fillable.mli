@@ -35,3 +35,15 @@ val why_not_output : decl_ctx -> typ -> string option
 val scope_to_call : decl_ctx -> StructName.t -> ScopeName.t option
 (** The scope to call to build a value of this struct: a scope's results with an
     output declared [depends on] hold a function, which no literal can write. *)
+
+val all_scopes : Desugared.Ast.program -> Desugared.Ast.scope ScopeName.Map.t
+(** The program's scopes and those of the modules it uses. *)
+
+val io_typs : outputs:bool -> Desugared.Ast.scope -> typ list
+(** The types of what a scope takes, context variables included, and with
+    [outputs] of what it gives. *)
+
+val why_not :
+  editor -> Desugared.Ast.program -> Desugared.Ast.scope -> string option
+(** [None] when the editor can enter every input of the scope and show every
+    output, else why, naming the variable. *)

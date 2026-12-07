@@ -382,38 +382,12 @@ let get_source_position pos =
     law_headings = Pos.get_law_info pos;
   }
 
-let all_scopes (prg : I.program) =
-  let add (m : I.modul) acc =
-    ScopeName.Map.union (fun _ sc _ -> Some sc) m.module_scopes acc
-  in
-  ModuleName.Map.fold
-    (fun _ m acc -> add m acc)
-    prg.program_modules
-    (add prg.program_root ScopeName.Map.empty)
-
 let model_ctx (prg : I.program) : ctx =
-  { decl_ctx = prg.program_ctx; scopes = all_scopes prg }
-
-let io_typs ~outputs (scope : I.scope) : typ list =
-  I.ScopeDef.Map.fold
-    (fun (_, kind) (sdef : I.scope_def) acc ->
-      (* Do not consider subscopes *)
-      match kind with
-      | I.ScopeDef.SubScopeInput _ -> acc
-      | I.ScopeDef.Var _ ->
-        let is_input =
-          match Mark.remove sdef.scope_def_io.io_input with
-          | NoInput -> false
-          | OnlyInput | Reentrant -> true
-        in
-        let is_output = outputs && Mark.remove sdef.scope_def_io.io_output in
-        if is_input || is_output then sdef.I.scope_def_typ :: acc else acc)
-    scope.I.scope_defs []
-  |> List.rev
+  { decl_ctx = prg.program_ctx; scopes = Fillable.all_scopes prg }
 
 let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
   let decl_ctx = prg.program_ctx in
-  let scopes = all_scopes prg in
+  let scopes = Fillable.all_scopes prg in
   let rec process_typ (acc : ModuleName.Set.t) ty =
     match Mark.remove ty with
     | TLit _ -> acc
@@ -425,7 +399,7 @@ let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
       | Some called ->
         (* A call needs what the scope takes, not what it gives. *)
         ScopeName.Map.find called scopes
-        |> io_typs ~outputs:false
+        |> Fillable.io_typs ~outputs:false
         |> List.fold_left process_typ acc
       | None ->
         let sfields = StructName.Map.find sname decl_ctx.ctx_structs in
@@ -445,7 +419,8 @@ let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
     | TError -> raise (Unsupported "error type")
     | TAbstract _ -> raise (Unsupported "abstract type")
   in
-  List.fold_left process_typ ModuleName.Set.empty (io_typs ~outputs:true scope)
+  List.fold_left process_typ ModuleName.Set.empty
+    (Fillable.io_typs ~outputs:true scope)
   |> ModuleName.Set.elements
   |> List.map ModuleName.to_string
 
@@ -458,33 +433,9 @@ let get_scope_def
   let ctx = model_ctx prg in
   let module_name = ModuleName.to_string tested_module in
   let info = ScopeName.Map.find sc.scope_uid ctx.decl_ctx.ctx_scopes in
-  let scopes = all_scopes prg in
-  let inputs_of scope =
-    Option.map (io_typs ~outputs:false) (ScopeName.Map.find_opt scope scopes)
-  in
-  I.ScopeDef.Map.iter
-    (fun ((v, _), kind) (sdef : I.scope_def) ->
-      match kind with
-      | I.ScopeDef.SubScopeInput _ -> ()
-      | Var _ -> (
-        let name = ScopeVar.to_string v in
-        let ty = sdef.scope_def_typ in
-        let refuse why =
-          raise (Unsupported (Printf.sprintf "%s (%s)" why name))
-        in
-        (if Mark.remove sdef.scope_def_io.io_input <> Catala_runtime.NoInput
-         then
-           match
-             Fillable.why_not_input editor ctx.decl_ctx ~scope_inputs:inputs_of
-               ty
-           with
-           | Some why -> refuse why
-           | None -> ());
-        if Mark.remove sdef.scope_def_io.io_output then
-          match Fillable.why_not_output ctx.decl_ctx ty with
-          | Some why -> refuse why
-          | None -> ()))
-    sc.I.scope_defs;
+  (match Fillable.why_not editor prg sc with
+  | Some why -> raise (Unsupported why)
+  | None -> ());
   let outputs = (get_struct lang ctx info.out_struct_name).fields in
   {
     O.name = ScopeName.base sc.scope_uid;
