@@ -286,14 +286,6 @@ let make_error_handler () =
 let add_diagnostics ({ St.diagnostics; _ } as server_state) new_diags =
   St.{ server_state with diagnostics = merge_diags new_diags diagnostics }
 
-let load_module_candidates ~get_module_content (project : Projects.project) =
-  Document_processing.ensure_stdlib project;
-  let includes =
-    File.Set.elements project.project_include_dirs |> List.map Global.raw_file
-  in
-  Surface.Parser_driver.load_included_modules Global.options ~includes
-    ~stdlib:project.project_stdlib ~load_module:get_module_content ()
-
 let process_affected_files
     project
     possibly_affected_files
@@ -404,7 +396,8 @@ let unlocked_process_file
   in
   let get_module_content = Server_state.get_module_content sstate in
   let module_candidates =
-    load_module_candidates ~get_module_content document.project
+    Document_processing.load_module_candidates ~get_module_content
+      document.project
   in
   let is_valid, new_document, document_diagnostics =
     unlocked_process_document ~module_candidates ~get_module_content
@@ -631,7 +624,7 @@ class catala_lsp_server =
         in
         let get_module_content = Server_state.get_module_content sstate in
         let module_candidates =
-          load_module_candidates ~get_module_content project
+          Document_processing.load_module_candidates ~get_module_content project
         in
         let new_diagnostics, new_server_state =
           process_affected_files project possibly_affected_files
@@ -711,7 +704,8 @@ class catala_lsp_server =
                       Server_state.get_module_content sstate
                     in
                     let module_candidates =
-                      load_module_candidates ~get_module_content project
+                      Document_processing.load_module_candidates
+                        ~get_module_content project
                     in
                     Doc_id.Map.fold
                       (fun doc_id _ r ->
