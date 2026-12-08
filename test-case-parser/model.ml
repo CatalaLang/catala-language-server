@@ -125,21 +125,12 @@ type ctx = {
   scopes : I.scope ScopeName.Map.t;
       (** To describe a call: Catala builds a scope's input struct only at
           dcalc. *)
-  editor : Editor.t option;
-      (** The editor an input is given in; [None] for an expected value. *)
+  use : Editor.use;
 }
 
-(* An expected value is a literal, if any. *)
-let representation ctx name =
-  match ctx.editor with
-  | Some editor ->
-    Editor.representation editor ctx.decl_ctx
-      ~scope_inputs:(Editor.find_inputs ctx.scopes)
-      name
-  | None ->
-    Result.map
-      (fun () -> Editor.Literal)
-      (Editor.can_assert ctx.decl_ctx (TStruct name, Pos.void))
+let representation ctx =
+  Editor.representation ctx.use ctx.decl_ctx
+    ~scope_inputs:(Editor.find_inputs ctx.scopes)
 
 let rec get_typ lang ctx = function
   | TLit tlit, _ -> get_typ_literal tlit
@@ -382,11 +373,11 @@ let get_source_position pos =
     law_headings = Pos.get_law_info pos;
   }
 
-let model_ctx (prg : I.program) editor : ctx =
-  { decl_ctx = prg.program_ctx; scopes = Editor.all_scopes prg; editor }
+let model_ctx (prg : I.program) use : ctx =
+  { decl_ctx = prg.program_ctx; scopes = Editor.all_scopes prg; use }
 
 let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
-  let ctx = model_ctx prg (Some editor) in
+  let ctx = model_ctx prg (Input editor) in
   let decl_ctx = ctx.decl_ctx in
   let rec process_typ ctx (acc : ModuleName.Set.t) ty =
     let process_typ = process_typ ctx in
@@ -433,7 +424,7 @@ let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
       ModuleName.Set.empty (Editor.inputs scope)
   in
   StructField.Map.fold
-    (fun _ ty acc -> process_typ { ctx with editor = None } acc ty)
+    (fun _ ty acc -> process_typ { ctx with use = Assertion } acc ty)
     (StructName.Map.find outputs decl_ctx.ctx_structs)
     acc
   |> ModuleName.Set.elements
@@ -445,14 +436,14 @@ let get_scope_def
     (sc : I.scope)
     ~tested_module : O.scope_def =
   let lang = prg.program_lang in
-  let ctx = model_ctx prg (Some editor) in
+  let ctx = model_ctx prg (Input editor) in
   let module_name = ModuleName.to_string tested_module in
   let info = ScopeName.Map.find sc.scope_uid ctx.decl_ctx.ctx_scopes in
   (match Editor.can_test editor prg sc with
   | Error why -> raise (Unsupported (Editor.refusal_to_string why))
   | Ok () -> ());
   let outputs =
-    (get_struct lang { ctx with editor = None } info.out_struct_name).fields
+    (get_struct lang { ctx with use = Assertion } info.out_struct_name).fields
   in
   {
     O.name = ScopeName.base sc.scope_uid;

@@ -52,6 +52,17 @@ let s_both_out = struct_ "S_both" (fields ["g", fn])
 let s_ctx_fn = scope "S_ctx_fn"
 let s_ctx_fn_out = struct_ "S_ctx_fn" (fields ["y", int])
 
+(* [N_x] takes the results of [S_x] and gives a function; [Self_x] takes its
+   own results. *)
+let n_out_fn = scope "N_out_fn"
+let n_out_fn_out = struct_ "N_out_fn" (fields ["g", fn])
+let n_both = scope "N_both"
+let n_both_out = struct_ "N_both" (fields ["g", fn])
+let self_fn = scope "Self_fn"
+let self_fn_out = struct_ "Self_fn" (fields ["g", fn])
+let self_int = scope "Self_int"
+let self_int_out = struct_ "Self_int" (fields ["y", int])
+
 let colour =
   ( EnumName.fresh [] (name "Colour"),
     List.fold_left
@@ -85,6 +96,10 @@ let decl_ctx =
           s_out_fn_out;
           s_both_out;
           s_ctx_fn_out;
+          n_out_fn_out;
+          n_both_out;
+          self_fn_out;
+          self_int_out;
         ];
     ctx_enums = EnumName.Map.singleton (fst colour) (snd colour);
     ctx_scopes =
@@ -98,6 +113,10 @@ let decl_ctx =
           s_out_fn, info s_out_fn_out;
           s_both, info s_both_out;
           s_ctx_fn, info s_ctx_fn_out;
+          n_out_fn, info n_out_fn_out;
+          n_both, info n_both_out;
+          self_fn, info self_fn_out;
+          self_int, info self_int_out;
         ];
   }
 
@@ -113,6 +132,10 @@ let scope_inputs s =
       s_out_fn, [input "x" int];
       s_both, [input "f" fn];
       s_ctx_fn, [input "x" int; { (input "rate" fn) with is_context = true }];
+      n_out_fn, [input "s" (t (TStruct (fst s_out_fn_out)))];
+      n_both, [input "s" (t (TStruct (fst s_both_out)))];
+      self_fn, [input "s" (t (TStruct (fst self_fn_out)))];
+      self_int, [input "s" (t (TStruct (fst self_int_out)))];
     ]
 
 let ( !! ) (n, _) = t (TStruct n)
@@ -167,7 +190,8 @@ let () =
     ~tags:["unit"; "fillable"] (fun () ->
       let form editor (struct_name, _) =
         match
-          Editor.representation editor decl_ctx ~scope_inputs struct_name
+          Editor.representation (Input editor) decl_ctx ~scope_inputs
+            struct_name
         with
         | Ok (Call _) -> "call"
         | Ok Literal -> "literal"
@@ -186,6 +210,11 @@ let () =
           s_out_fn_out, ("call", "refused", "refused");
           s_both_out, ("refused", "refused", "refused");
           s_ctx_fn_out, ("call", "literal", "literal");
+          n_out_fn_out, ("call", "refused", "refused");
+          n_both_out, ("refused", "refused", "refused");
+          (* a call would hold another, without end *)
+          self_fn_out, ("refused", "refused", "refused");
+          self_int_out, ("literal", "literal", "literal");
           (* no scope's results: a literal, whose fields decide; an expected
              value is checked whole *)
           with_fn, ("literal", "literal", "refused");

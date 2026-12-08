@@ -32,6 +32,7 @@ type refusal =
       because : refusal;
     }
   | Unknown_inputs of ScopeName.t
+  | Calls_itself of ScopeName.t
   | In_variable of { var : string; because : refusal }
 
 let rec refusal_to_string = function
@@ -53,10 +54,14 @@ let rec refusal_to_string = function
       "the results of %s hold a function, so only a call gives them, but its \
        inputs are unknown"
       (ScopeName.to_string scope)
+  | Calls_itself scope ->
+    Printf.sprintf
+      "the results of %s hold a function, so only a call gives them, but a \
+       call to it would contain itself"
+      (ScopeName.to_string scope)
   | In_variable { var; because } ->
     Printf.sprintf "%s (%s)" (refusal_to_string because) var
 
-(* Where a value goes: an input given in an editor, or an expected value. *)
 type use = Input of t | Assertion
 type input = { name : string; typ : typ; is_context : bool }
 
@@ -82,6 +87,49 @@ let results_of decl_ctx name =
       if StructName.equal info.out_struct_name name then Some scope else acc)
     decl_ctx.ctx_scopes None
 
+(* The scopes whose results a value of this type holds, not looking inside
+   them. *)
+let rec results_in decl_ctx acc (ty : typ) =
+  let fold = List.fold_left (results_in decl_ctx) in
+  match Mark.remove ty with
+  | TStruct n -> (
+    match results_of decl_ctx n with
+    | Some scope -> ScopeName.Set.add scope acc
+    | None ->
+      fold acc
+        (List.map snd
+           (StructField.Map.bindings
+              (StructName.Map.find n decl_ctx.ctx_structs))))
+  | TEnum n ->
+    fold acc
+      (List.map snd
+         (EnumConstructor.Map.bindings (EnumName.Map.find n decl_ctx.ctx_enums)))
+  | TTuple l -> fold acc l
+  | TOption t | TArray t | TDefault t -> results_in decl_ctx acc t
+  | _ -> acc
+
+(* Describing a call goes into the scope's inputs, a literal into its results:
+   if they lead back to the scope, a call would be described forever. Refusing
+   the call in the whole cycle leaves literals, which types do not let recurse.
+*)
+let calls_itself decl_ctx ~scope_inputs scope =
+  let next s =
+    let results = (ScopeName.Map.find s decl_ctx.ctx_scopes).out_struct_name in
+    List.fold_left (results_in decl_ctx) ScopeName.Set.empty
+      (List.map (fun i -> i.typ) (Option.value ~default:[] (scope_inputs s))
+      @ List.map snd
+          (StructField.Map.bindings
+             (StructName.Map.find results decl_ctx.ctx_structs)))
+  in
+  let rec reaches seen = function
+    | [] -> false
+    | s :: _ when ScopeName.equal s scope -> true
+    | s :: todo when ScopeName.Set.mem s seen -> reaches seen todo
+    | s :: todo ->
+      reaches (ScopeName.Set.add s seen) (ScopeName.Set.elements (next s) @ todo)
+  in
+  reaches ScopeName.Set.empty (ScopeName.Set.elements (next scope))
+
 let rec first f = function
   | [] -> Ok ()
   | x :: l -> ( match f x with Ok () -> first f l | error -> error)
@@ -95,7 +143,7 @@ let rec represent use ~scope_inputs decl_ctx (ty : typ) =
   | TLit _ -> Ok ()
   | TTuple l -> first represent l
   | TStruct name -> (
-    match representation_in use decl_ctx ~scope_inputs name with
+    match representation use decl_ctx ~scope_inputs name with
     | Error _ as refused -> refused
     | Ok (Call _) -> Ok ()
     | Ok Literal ->
@@ -120,24 +168,28 @@ let rec represent use ~scope_inputs decl_ctx (ty : typ) =
   | TError -> unsupported "error type"
   | TAbstract _ -> unsupported "abstract type"
 
-and representation_in use decl_ctx ~scope_inputs name =
+and representation use decl_ctx ~scope_inputs name =
   match results_of decl_ctx name with
   | None -> Ok Literal
   | Some scope -> (
-    let literal = not (has_function decl_ctx (TStruct name, Pos.void)) in
-    let call = lazy (callable decl_ctx ~scope_inputs scope) in
-    match use, call, literal with
-    | Input Test_editor, (lazy (Ok ())), _ -> Ok (Call scope)
-    | _, _, true -> Ok Literal
-    | Input Test_editor, (lazy (Error why)), false -> Error why
-    | Input Run_with, _, false ->
-      Error (Function_in_results { scope; asserted = false })
-    | Assertion, _, false ->
-      Error (Function_in_results { scope; asserted = true }))
+    let literal refusal =
+      if has_function decl_ctx (TStruct name, Pos.void) then Error refusal
+      else Ok Literal
+    in
+    match use with
+    | Input Test_editor -> (
+      match callable decl_ctx ~scope_inputs scope with
+      | Ok () -> Ok (Call scope)
+      | Error why -> literal why)
+    | Input Run_with ->
+      literal (Function_in_results { scope; asserted = false })
+    | Assertion -> literal (Function_in_results { scope; asserted = true }))
 
 and callable decl_ctx ~scope_inputs scope =
   match scope_inputs scope with
   | None -> Error (Unknown_inputs scope)
+  | Some _ when calls_itself decl_ctx ~scope_inputs scope ->
+    Error (Calls_itself scope)
   | Some inputs ->
     first
       (fun i ->
@@ -148,8 +200,6 @@ and callable decl_ctx ~scope_inputs scope =
             (fun because -> Cannot_enter_input { scope; var = i.name; because })
             (represent (Input Test_editor) ~scope_inputs decl_ctx i.typ))
       inputs
-
-let representation editor = representation_in (Input editor)
 
 let can_represent editor decl_ctx ~scope_inputs =
   represent (Input editor) ~scope_inputs decl_ctx

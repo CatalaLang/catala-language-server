@@ -28,6 +28,9 @@ type t =
   | Test_editor  (** Writes Catala, calls included. *)
   | Run_with  (** Passes JSON, which cannot hold a call. *)
 
+(** Where a value goes. *)
+type use = Input of t | Assertion  (** an expected value of an output *)
+
 (** How a value of a struct is given. *)
 type representation =
   | Call of ScopeName.t  (** [output of S with { -- x: ... }] *)
@@ -50,6 +53,9 @@ type refusal =
   | Unknown_inputs of ScopeName.t
       (** In the test editor: no literal of the scope's results, and no call
           since its inputs are unknown. *)
+  | Calls_itself of ScopeName.t
+      (** In the test editor: no literal of the scope's results, and no call
+          since it would contain itself. *)
   | In_variable of { var : string; because : refusal }
       (** [can_test]: the tested scope's [var] cannot be given or expected. *)
 
@@ -58,22 +64,23 @@ val refusal_to_string : refusal -> string
 type input = { name : string; typ : typ; is_context : bool }
 
 val representation :
-  t ->
+  use ->
   decl_ctx ->
   scope_inputs:(ScopeName.t -> input list option) ->
   StructName.t ->
   (representation, refusal) result
-(** How an input of this struct is given in this editor. Only a scope's results
-    have a choice; any other struct is a [Literal].
+(** How a value of this struct is given. Only a scope's results have a choice;
+    any other struct is a [Literal].
 
     A literal of a scope's results is possible when they hold no function,
     however deep; a call, when the test editor can enter every input of the
     scope ([scope_inputs]: [None] if unknown) but its context variables: one it
-    cannot enter is left out of the call, and keeps its default. Hence:
+    cannot enter is left out of the call, and keeps its default; and when the
+    scope's inputs or results do not lead back to it. Hence:
     - an input, in the test editor: a call if possible, else a literal if
       possible, else refused;
     - an input, in "run with": a literal if possible, else refused;
-    - an expected value of an output ([can_assert]), in either editor: the same;
+    - an expected value of an output ([Assertion]), in either editor: the same;
     - a struct that is no scope's results: a literal.
 
     With
