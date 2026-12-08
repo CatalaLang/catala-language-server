@@ -10,13 +10,19 @@ import { FormattedMessage } from 'react-intl';
 
 import { RunIcon } from './buttons';
 import {
+  hasDuplicateTitle,
   hasFailure,
   testDescription,
   testingScope,
   testTitle,
 } from './testUtils';
 import type { CardGridArg, TestItemArg, TestMacro } from './types';
-import { TestDate, TestPath, TestStateIcon } from './widgets';
+import {
+  DuplicateTitleWarning,
+  TestDate,
+  TestPath,
+  TestStateIcon,
+} from './widgets';
 import { HighlightText } from '../shared/Highlight';
 
 /**
@@ -36,7 +42,13 @@ function isOverflowActive(event: HTMLSpanElement): boolean {
  * The component to represent a Line in the table representation of the tests,
  * it has some logic due to the description that can overflow
  */
-function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
+function TestLine({
+  vscode,
+  test,
+  filters,
+  onRun,
+  duplicateTitle,
+}: TestItemArg): ReactElement {
   // This textRef is used on the description span, it will be set when
   // the span is rendered so that we can know if the span overflows or not
   const textRef = useRef<HTMLSpanElement>(null);
@@ -77,7 +89,12 @@ function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
         <TestPath vscode={vscode} test={test} filters={filters} />
       </th>
       <td className="title-column">
-        <HighlightText text={testTitle(test)} filters={filters} />
+        <div className="test-title-row">
+          <span>
+            <HighlightText text={testTitle(test)} filters={filters} />
+          </span>
+          {duplicateTitle && <DuplicateTitleWarning />}
+        </div>
       </td>
       <td className="scope-column">
         <HighlightText filters={filters} text={testingScope(test)} />
@@ -183,6 +200,7 @@ export function TestList({
   tests,
   filteredScope,
   filters,
+  duplicateTitles,
 }: CardGridArg): ReactElement {
   let map = new Map<string, TestMacro[]>();
   let not_gui: TestMacro[] = [];
@@ -232,6 +250,7 @@ export function TestList({
                     test={test}
                     onRun={onRun}
                     filters={filters}
+                    duplicateTitle={hasDuplicateTitle(test, duplicateTitles)}
                   />
                 ))}
               </tbody>
@@ -258,6 +277,7 @@ export function TestList({
                     test={test}
                     onRun={onRun}
                     filters={filters}
+                    duplicateTitle={hasDuplicateTitle(test, duplicateTitles)}
                   />
                 );
               })}

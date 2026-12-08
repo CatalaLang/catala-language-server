@@ -120,6 +120,29 @@ export function failuresFirst(tests: TestMacro[]): TestMacro[] {
   return [...tests.filter(failed), ...tests.filter((test) => !failed(test))];
 }
 
+/** The titles that more than one test of the editor (GUI) has. An empty
+ * title is not counted, nor are the other tests, whose title is their scope. */
+export function duplicateTitles(tests: ListedTest[]): Set<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const test of tests) {
+    if (!isGui(test)) continue;
+    const title = testTitle(test);
+    if (title === '') continue;
+    if (seen.has(title)) duplicates.add(title);
+    else seen.add(title);
+  }
+  return duplicates;
+}
+
+/** A plain test is never flagged, even if its scope is a duplicated title. */
+export function hasDuplicateTitle(
+  test: ListedTest,
+  duplicates: Set<string>
+): boolean {
+  return isGui(test) && duplicates.has(testTitle(test));
+}
+
 export function scopesFromTests(tests: TestMacro[]): string[] {
   let allScopes = tests?.map((test) => testingScope(test)).sort();
   let scopes = [];

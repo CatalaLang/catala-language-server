@@ -132,6 +132,7 @@
   "generalTests.addTest": "Ajouter un test",
   "generalTests.testedOn": "Testé le {date}",
   "generalTests.neverRun": "Jamais lancé",
+  "generalTests.duplicateTitle": "Un autre test porte le même nom",
   "generalTests.header.file": "Fichier",
   "generalTests.header.title": "Titre",
   "generalTests.header.scope": "Champ d'application",

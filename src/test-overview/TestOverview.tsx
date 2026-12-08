@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { type WebviewApi } from 'vscode-webview';
@@ -7,6 +7,7 @@ import { AddNewTest, RunAllTests } from './buttons';
 import type { Filter } from '../FilterPin';
 import { FilterPanel } from './Filter';
 import {
+  duplicateTitles,
   matchFilter,
   matchState,
   noFilter,
@@ -39,6 +40,13 @@ export default function TestOverview({
     typed == '' ? filters : [...filters, { filter: typed, option: 'include' }];
   const filteredTestsWoState = tests?.filter((test) =>
     matchFilter(test, activeFilters, filterScope, filterGui)
+  );
+
+  // Counted on every test, not only on the shown ones: a test hidden by a
+  // filter still shares its title.
+  const duplicates = useMemo(
+    () => (tests === undefined ? new Set<string>() : duplicateTitles(tests)),
+    [tests]
   );
 
   const scopeTests = tests?.filter(
@@ -185,6 +193,7 @@ export default function TestOverview({
           filterScope={filterScope}
           filters={activeFilters}
           onRun={onRun}
+          duplicateTitles={duplicates}
         />
       )}
     </div>

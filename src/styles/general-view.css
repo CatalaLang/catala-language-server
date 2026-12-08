@@ -489,6 +489,13 @@
   gap: 4px 8px;
 }
 
+.test-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .test-item .test-title {
   font-size: 14px;
   font-weight: 600;
@@ -564,6 +571,10 @@
   color: var(--ov-muted);
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+
+.test-warning {
+  color: var(--vscode-editorWarning-foreground);
 }
 
 /* List */

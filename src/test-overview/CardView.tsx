@@ -2,9 +2,20 @@ import { Fragment, type ReactElement } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { RunIcon } from './buttons';
-import { testDescription, testingScope, testTitle } from './testUtils';
+import {
+  hasDuplicateTitle,
+  testDescription,
+  testingScope,
+  testTitle,
+} from './testUtils';
 import type { CardGridArg, TestItemArg, TestMacro } from './types';
-import { SeparationLine, TestDate, TestPath, TestStateIcon } from './widgets';
+import {
+  DuplicateTitleWarning,
+  SeparationLine,
+  TestDate,
+  TestPath,
+  TestStateIcon,
+} from './widgets';
 import { HighlightText } from '../shared/Highlight';
 
 /**
@@ -13,20 +24,29 @@ import { HighlightText } from '../shared/Highlight';
  * mostly items with css to render them poperly
  *
  */
-function TestItem({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
+function TestItem({
+  vscode,
+  test,
+  filters,
+  onRun,
+  duplicateTitle,
+}: TestItemArg): ReactElement {
   const intl = useIntl();
   return (
     <div className="test-item">
       <div className="test-item-header">
-        <b
-          className="test-title"
-          title={intl.formatMessage({
-            id: 'generalTests.header.title',
-            defaultMessage: 'Titre',
-          })}
-        >
-          <HighlightText filters={filters} text={testTitle(test)} />
-        </b>
+        <div className="test-title-row">
+          <b
+            className="test-title"
+            title={intl.formatMessage({
+              id: 'generalTests.header.title',
+              defaultMessage: 'Titre',
+            })}
+          >
+            <HighlightText filters={filters} text={testTitle(test)} />
+          </b>
+          {duplicateTitle && <DuplicateTitleWarning />}
+        </div>
         <TestStateIcon
           loading={test.loading}
           success={test.last_run?.success}
@@ -73,6 +93,7 @@ export function CardGrid({
   filteredScope,
   onRun,
   filters,
+  duplicateTitles,
 }: CardGridArg): ReactElement {
   let gridTests = new Map<string, TestMacro[]>();
   if (filteredScope.length != 0) {
@@ -105,6 +126,7 @@ export function CardGrid({
                     test={elt}
                     onRun={onRun}
                     filters={filters}
+                    duplicateTitle={hasDuplicateTitle(elt, duplicateTitles)}
                   />
                 </div>
               ))}
@@ -123,6 +145,7 @@ export function CardGrid({
               test={elt}
               onRun={onRun}
               filters={filters}
+              duplicateTitle={hasDuplicateTitle(elt, duplicateTitles)}
             />
           </div>
         ))}

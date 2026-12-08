@@ -9,6 +9,19 @@ import { type Filter } from '../FilterPin';
 import { writeTestsUpMessage } from '../generated/catala_types';
 import { HighlightText } from '../shared/Highlight';
 
+export function DuplicateTitleWarning(): ReactElement {
+  const intl = useIntl();
+  return (
+    <span
+      className="test-warning codicon codicon-warning"
+      title={intl.formatMessage({
+        id: 'generalTests.duplicateTitle',
+        defaultMessage: 'Un autre test porte le même nom',
+      })}
+    />
+  );
+}
+
 export function SeparationLine(): ReactElement {
   return <div className="separation-line" />;
 }

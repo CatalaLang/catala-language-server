@@ -132,6 +132,7 @@
   "generalTests.addTest": "Add test",
   "generalTests.testedOn": "Tested on {date}",
   "generalTests.neverRun": "Never run",
+  "generalTests.duplicateTitle": "Another test has the same name",
   "generalTests.header.file": "File",
   "generalTests.header.title": "Title",
   "generalTests.header.scope": "Scope",
