@@ -63,25 +63,9 @@ steps:
       - sudo apt-get update && sudo apt-get install --yes xvfb libnspr4 libnss3 libgtk-3-0 libasound2t64 ninja-build musl && sudo apt-get clean
       - npm run webview:test
       - clerk start
-      - xvfb-run -a npm run test
+      # On failure, the extension's output channels: the commands it ran and what they said
+      - xvfb-run -a npm run test || { find .vscode-test/user-data/logs -name '*Catala*.log' -exec tail -n 200 {} +; exit 1; }
       - (cd tests/round_trip && ./round_trip.sh)
       - (cd tests/regressions && ./enum_path_test.sh)
       - (cd tests/regressions && ./output_module_deps_test.sh)
-      - xvfb-run -a npm run test:e2e
-
-  - name: Upload failure screenshots
-    depends_on: Run tests
-    when:
-      - status: [ failure ]
-        event: [ pull_request ]
-      - event: [ pull_request_closed ]
-    failure: ignore
-    image: docker.io/woodpeckerci/plugin-surge-preview
-    settings:
-      path: ./.extest/screenshots
-      surge_token:
-        from_secret: surge
-      forge_type: github
-      forge_url: https://github.com
-      forge_repo_token:
-        from_secret: github-issues
+      - xvfb-run -a npm run test:e2e || { find .extest/settings/logs -name '*Catala*.log' -exec tail -n 200 {} +; exit 1; }

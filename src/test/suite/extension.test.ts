@@ -10,6 +10,7 @@ import * as path from 'path';
 import { execSync } from 'child_process';
 import * as vscode from 'vscode';
 import { CatalaTestCaseDocument } from '../../shared/CatalaTestCaseDocument';
+import { expectKind } from './assertKind';
 
 const fixtures = path.resolve(__dirname, '../../../tests/round_trip');
 
@@ -62,6 +63,6 @@ suite('Extension, end to end', function () {
     );
 
     const document = await CatalaTestCaseDocument.create(uri, undefined);
-    assert.strictEqual(document.parseResults.kind, 'Results');
+    expectKind(document.parseResults, 'Results');
   });
 });
