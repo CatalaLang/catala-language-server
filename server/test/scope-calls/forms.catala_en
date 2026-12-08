@@ -1,0 +1,42 @@
+> Module Forms
+
+```catala-metadata
+declaration scope S_none:
+  input x content integer
+  output y content integer
+
+declaration scope S_in_fn:
+  input f content integer depends on n content integer
+  output y content integer
+
+declaration scope S_out_fn:
+  input x content integer
+  output g content integer depends on n content integer
+
+declaration scope S_both:
+  input f content integer depends on n content integer
+  output g content integer depends on n content integer
+
+declaration scope S_ctx_fn:
+  input x content integer
+  context rate content decimal depends on n content integer
+  output y content decimal
+```
+
+```catala
+scope S_none:
+  definition y equals x
+
+scope S_in_fn:
+  definition y equals f of 1
+
+scope S_out_fn:
+  definition g of n equals n + x
+
+scope S_both:
+  definition g of n equals f of n
+
+scope S_ctx_fn:
+  definition rate of n equals 1.0
+  definition y equals rate of x
+```

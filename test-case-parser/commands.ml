@@ -350,7 +350,7 @@ let error_mixed_ownership (unowned : string list) =
     unowned
 
 let get_catala_test (prg, naming_ctx) testing_scope_name =
-  let decl_ctx = model_ctx prg in
+  let model_ctx = model_ctx prg in
   let testing_scope =
     ScopeName.Map.find testing_scope_name prg.I.program_root.module_scopes
   in
@@ -428,7 +428,9 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
                else unset_default_value test_in.O.typ)
           | [(_, rule)] ->
             let e = Expr.unbox_closed rule.rule_cons in
-            let value = get_value prg.program_lang decl_ctx e in
+            let value =
+              get_value prg.program_lang (model_ctx (Input Test_editor)) e
+            in
             Some { O.value; pos = Some (get_source_position (Expr.pos e)) }
           | rules ->
             let extra_pos =
@@ -490,7 +492,7 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
                 ScopeVar.format scope_var;
             ScopeVar.Map.add scope_var
               {
-                O.value = get_value prg.program_lang decl_ctx value;
+                O.value = get_value prg.program_lang (model_ctx Output) value;
                 pos = Some (get_source_position pos);
               }
               acc
@@ -728,7 +730,8 @@ let interpret_program dcalc_prg scope_name build_term_to_interp =
 
 (* A run's results, as the test's outputs typed by the output struct. *)
 let test_outputs_of desugared_prg out_struct actual_results =
-  let lang = desugared_prg.I.program_lang and ctx = model_ctx desugared_prg in
+  let lang = desugared_prg.I.program_lang
+  and ctx = model_ctx desugared_prg Output in
   List.map
     (fun (field, value_expr) ->
       let pos = Some (get_source_position (Expr.pos value_expr)) in
@@ -891,7 +894,8 @@ let run_test include_dirs options testing_scope =
     compute_diff expected_results actual_results
     |> List.map
          (proj_diff
-            (get_value desugared_prg.program_lang (model_ctx desugared_prg)))
+            (get_value desugared_prg.program_lang
+               (model_ctx desugared_prg Output)))
   in
   let assert_failures = not (failed_asserts = []) in
   let test_run = { O.test; O.assert_failures; O.diffs } in
@@ -1032,7 +1036,12 @@ let list_scopes include_dirs options =
       (fun _sn -> function
         | { I.scope_visibility = Private; _ } -> None
         | sc -> (
-          if scope_inputs prg.program_lang (model_ctx prg) sc = [] then
+          if
+            scope_inputs prg.program_lang
+              (model_ctx prg (Input Test_editor))
+              (Editor.inputs sc)
+            = []
+          then
             (* We do not consider no-input scopes *)
             None
           else

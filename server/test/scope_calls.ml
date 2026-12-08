@@ -16,7 +16,8 @@
 
 (* In scope-calls/calls.catala_en, [Uses] takes a scope's results holding a
    function (a call), [Plain] an integer, [Apply] a function; [Uses] and
-   [Plain] also have a context variable. *)
+   [Plain] also have a context variable. Each [T_x] takes the results of
+   [Forms.S_x], one case of [Editor.scope_value_form]; [Gives_x] gives them. *)
 
 open Catala_utils
 open Server_types
@@ -95,10 +96,22 @@ let () =
     ~tags:["unit"; "entrypoints"] (fun () ->
       let open Lwt.Syntax in
       let* got = listed_scopes `TestEditor in
-      check "the test editor" got ["Plain"; "Uses"];
+      check "the test editor" got
+        [
+          "Gives_none";
+          "Plain";
+          "T_ctx_fn";
+          "T_in_fn";
+          "T_none";
+          "T_out_fn";
+          "Uses";
+        ];
       let+ got = listed_scopes `RunWith in
-      check "run with" got ["Plain"]);
+      check "run with" got
+        ["Gives_none"; "Plain"; "T_ctx_fn"; "T_in_fn"; "T_none"]);
   Tezt.Test.register ~__FILE__ ~title:"lenses: what \"run with\" can fill"
     ~tags:["unit"; "lenses"] (fun () ->
-      Lwt.return (check "the run-with lens" (run_with_lenses ()) ["Plain"]));
+      Lwt.return
+        (check "the run-with lens" (run_with_lenses ())
+           ["Gives_none"; "Plain"; "T_ctx_fn"; "T_in_fn"; "T_none"]));
   Tezt.Test.run ()

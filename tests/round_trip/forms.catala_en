@@ -1,0 +1,91 @@
+> Module Forms
+
+```catala-metadata
+declaration scope S_none:
+  input x content integer
+  output y content integer
+
+declaration scope S_in_fn:
+  input f content integer depends on n content integer
+  output y content integer
+
+declaration scope S_out_fn:
+  input x content integer
+  output g content integer depends on n content integer
+
+declaration scope S_both:
+  input f content integer depends on n content integer
+  output g content integer depends on n content integer
+
+declaration scope S_ctx_fn:
+  input x content integer
+  context rate content decimal depends on n content integer
+  output y content decimal
+
+declaration scope T_none:
+  input s content S_none
+  output z content integer
+
+declaration scope T_in_fn:
+  input s content S_in_fn
+  output z content integer
+
+declaration scope T_out_fn:
+  input s content S_out_fn
+  output z content integer
+
+declaration scope T_both:
+  input s content S_both
+  output z content integer
+
+declaration scope T_ctx_fn:
+  input s content S_ctx_fn
+  output z content decimal
+
+declaration scope Gives_none:
+  input x content integer
+  output s content S_none
+
+declaration scope Gives_out_fn:
+  input x content integer
+  output s content S_out_fn
+```
+
+```catala
+scope S_none:
+  definition y equals x
+
+scope S_in_fn:
+  definition y equals f of 1
+
+scope S_out_fn:
+  definition g of n equals n + x
+
+scope S_both:
+  definition g of n equals f of n
+
+scope S_ctx_fn:
+  definition rate of n equals 1.0
+  definition y equals rate of x
+
+scope T_none:
+  definition z equals s.y
+
+scope T_in_fn:
+  definition z equals s.y
+
+scope T_out_fn:
+  definition z equals s.g of 1
+
+scope T_both:
+  definition z equals s.g of 1
+
+scope T_ctx_fn:
+  definition z equals s.y
+
+scope Gives_none:
+  definition s equals output of S_none with { -- x: x }
+
+scope Gives_out_fn:
+  definition s equals output of S_out_fn with { -- x: x }
+```

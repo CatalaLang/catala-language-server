@@ -125,15 +125,21 @@ type ctx = {
   scopes : I.scope ScopeName.Map.t;
       (** To describe a call: Catala builds a scope's input struct only at
           dcalc. *)
+  role : Editor.role;  (** Where the value goes: a call or a literal. *)
 }
 
 let rec get_typ lang ctx = function
   | TLit tlit, _ -> get_typ_literal tlit
   | TTuple tl, _ -> O.TTuple (List.map (get_typ lang ctx) tl)
   | TStruct name, _ -> (
-    match Editor.scope_to_call ctx.decl_ctx name with
-    | None -> O.TStruct (get_struct lang ctx name)
-    | Some scope -> O.TScopeCall (get_scope_call lang ctx scope))
+    match
+      Editor.scope_value_form ctx.role ctx.decl_ctx
+        ~scope_inputs:(Editor.inputs_in ctx.scopes)
+        name
+    with
+    | Ok Literal -> O.TStruct (get_struct lang ctx name)
+    | Ok (Call scope) -> O.TScopeCall (get_scope_call lang ctx scope)
+    | Error why -> raise (Unsupported why))
   | TEnum name, _ -> O.TEnum (get_enum lang ctx name)
   | TOption ty, _ -> O.TOption (get_typ lang ctx ty)
   | TArray ty, _ -> O.TArray (get_typ lang ctx ty)
@@ -167,31 +173,22 @@ and get_struct lang ctx struct_name =
 and get_scope_call lang ctx scope =
   match ScopeName.Map.find_opt scope ctx.scopes with
   | None -> raise (Unsupported "a call to a scope this program does not load")
-  | Some sc ->
+  | Some _ ->
     let info = ScopeName.Map.find scope ctx.decl_ctx.ctx_scopes in
     {
       O.scope_name = qualified_struct_name lang info.out_struct_name;
-      inputs = scope_inputs lang ctx sc;
+      inputs =
+        scope_inputs lang ctx
+          (Editor.call_inputs ctx.decl_ctx
+             ~scope_inputs:(Editor.inputs_in ctx.scopes)
+             scope);
     }
 
-and scope_inputs lang ctx scope =
-  I.ScopeDef.Map.fold
-    (fun ((v, _pos), kind) sdef acc ->
-      match kind with
-      | I.ScopeDef.SubScopeInput _ -> acc
-      | Var _ -> (
-        match fst sdef.I.scope_def_io.I.io_input with
-        | Catala_runtime.NoInput -> acc
-        | (OnlyInput | Reentrant) as io ->
-          ( ScopeVar.to_string v,
-            O.
-              {
-                typ = get_typ lang ctx sdef.I.scope_def_typ;
-                is_context = io = Reentrant;
-              } )
-          :: acc))
-    scope.I.scope_defs []
-  |> List.rev
+and scope_inputs lang ctx inputs =
+  List.map
+    (fun (i : Editor.input) ->
+      i.name, O.{ typ = get_typ lang ctx i.typ; is_context = i.is_context })
+    inputs
 
 and enum_ctor_attrs constr_map =
   List.filter_map
@@ -376,28 +373,31 @@ let get_source_position pos =
     law_headings = Pos.get_law_info pos;
   }
 
-let model_ctx (prg : I.program) : ctx =
-  { decl_ctx = prg.program_ctx; scopes = Editor.all_scopes prg }
+let model_ctx (prg : I.program) role : ctx =
+  { decl_ctx = prg.program_ctx; scopes = Editor.all_scopes prg; role }
 
-let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
+let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
   let decl_ctx = prg.program_ctx in
-  let scopes = Editor.all_scopes prg in
-  let rec process_typ (acc : ModuleName.Set.t) ty =
+  let scope_inputs = Editor.inputs_in (Editor.all_scopes prg) in
+  let rec process_typ role (acc : ModuleName.Set.t) ty =
+    let process_typ = process_typ role in
     match Mark.remove ty with
     | TLit _ -> acc
     | TTuple tl -> List.fold_left process_typ acc tl
     | TStruct sname -> (
       let p = StructName.path sname in
       let acc = ModuleName.Set.add_seq (List.to_seq p) acc in
-      match Editor.scope_to_call decl_ctx sname with
-      | Some called ->
+      match Editor.scope_value_form role decl_ctx ~scope_inputs sname with
+      | Ok (Call called) ->
         (* A call needs what the scope takes, not what it gives. *)
-        ScopeName.Map.find called scopes
-        |> Editor.io_typs ~outputs:false
-        |> List.fold_left process_typ acc
-      | None ->
+        Editor.call_inputs decl_ctx ~scope_inputs called
+        |> List.fold_left
+             (fun acc (i : Editor.input) -> process_typ acc i.typ)
+             acc
+      | Ok Literal ->
         let sfields = StructName.Map.find sname decl_ctx.ctx_structs in
-        StructField.Map.fold (fun _ ty acc -> process_typ acc ty) sfields acc)
+        StructField.Map.fold (fun _ ty acc -> process_typ acc ty) sfields acc
+      | Error why -> raise (Unsupported why))
     | TEnum ename ->
       let p = EnumName.path ename in
       let acc = ModuleName.Set.add_seq (List.to_seq p) acc in
@@ -413,8 +413,18 @@ let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
     | TError -> raise (Unsupported "error type")
     | TAbstract _ -> raise (Unsupported "abstract type")
   in
-  List.fold_left process_typ ModuleName.Set.empty
-    (Editor.io_typs ~outputs:true scope)
+  let outputs =
+    (ScopeName.Map.find scope.I.scope_uid decl_ctx.ctx_scopes).out_struct_name
+  in
+  let acc =
+    List.fold_left
+      (fun acc (i : Editor.input) -> process_typ (Input editor) acc i.typ)
+      ModuleName.Set.empty (Editor.inputs scope)
+  in
+  StructField.Map.fold
+    (fun _ ty acc -> process_typ Output acc ty)
+    (StructName.Map.find outputs decl_ctx.ctx_structs)
+    acc
   |> ModuleName.Set.elements
   |> List.map ModuleName.to_string
 
@@ -424,19 +434,21 @@ let get_scope_def
     (sc : I.scope)
     ~tested_module : O.scope_def =
   let lang = prg.program_lang in
-  let ctx = model_ctx prg in
+  let ctx = model_ctx prg (Input editor) in
   let module_name = ModuleName.to_string tested_module in
   let info = ScopeName.Map.find sc.scope_uid ctx.decl_ctx.ctx_scopes in
   (match Editor.why_not editor prg sc with
   | Some why -> raise (Unsupported why)
   | None -> ());
-  let outputs = (get_struct lang ctx info.out_struct_name).fields in
+  let outputs =
+    (get_struct lang { ctx with role = Output } info.out_struct_name).fields
+  in
   {
     O.name = ScopeName.base sc.scope_uid;
     module_name;
-    inputs = scope_inputs lang ctx sc;
+    inputs = scope_inputs lang ctx (Editor.inputs sc);
     outputs;
-    module_deps = retrieve_scope_module_deps prg sc;
+    module_deps = retrieve_scope_module_deps ~editor prg sc;
   }
 
 (** For context variables, use [NotOverridden] regardless of type. Context

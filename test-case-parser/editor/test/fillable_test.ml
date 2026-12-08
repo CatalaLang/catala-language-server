@@ -38,6 +38,20 @@ let apply_out = struct_ "Apply" (fields ["g", fn])
 let plain = ScopeName.fresh [] (name "Plain")
 let plain_out = struct_ "Plain" (fields ["y", int])
 
+(* The cases of [Editor.scope_value_form]: a function among the inputs, the
+   outputs, both or neither, or as a context variable. *)
+let scope s = ScopeName.fresh [] (name s)
+let s_none = scope "S_none"
+let s_none_out = struct_ "S_none" (fields ["y", int])
+let s_in_fn = scope "S_in_fn"
+let s_in_fn_out = struct_ "S_in_fn" (fields ["y", int])
+let s_out_fn = scope "S_out_fn"
+let s_out_fn_out = struct_ "S_out_fn" (fields ["g", fn])
+let s_both = scope "S_both"
+let s_both_out = struct_ "S_both" (fields ["g", fn])
+let s_ctx_fn = scope "S_ctx_fn"
+let s_ctx_fn_out = struct_ "S_ctx_fn" (fields ["y", int])
+
 let colour =
   ( EnumName.fresh [] (name "Colour"),
     List.fold_left
@@ -61,17 +75,45 @@ let decl_ctx =
       List.fold_left
         (fun m (n, f) -> StructName.Map.add n f m)
         StructName.Map.empty
-        [with_fn; month_out; apply_out; plain_out];
+        [
+          with_fn;
+          month_out;
+          apply_out;
+          plain_out;
+          s_none_out;
+          s_in_fn_out;
+          s_out_fn_out;
+          s_both_out;
+          s_ctx_fn_out;
+        ];
     ctx_enums = EnumName.Map.singleton (fst colour) (snd colour);
     ctx_scopes =
       ScopeName.Map.of_list
-        [month, info month_out; apply, info apply_out; plain, info plain_out];
+        [
+          month, info month_out;
+          apply, info apply_out;
+          plain, info plain_out;
+          s_none, info s_none_out;
+          s_in_fn, info s_in_fn_out;
+          s_out_fn, info s_out_fn_out;
+          s_both, info s_both_out;
+          s_ctx_fn, info s_ctx_fn_out;
+        ];
   }
 
 let scope_inputs s =
-  if ScopeName.equal s month then Some [date]
-  else if ScopeName.equal s apply then Some [fn]
-  else None
+  let input name typ = { Editor.name; typ; is_context = false } in
+  List.find_map
+    (fun (s', inputs) -> if ScopeName.equal s s' then Some inputs else None)
+    [
+      month, [input "ref_date" date];
+      apply, [input "f" fn];
+      s_none, [input "x" int];
+      s_in_fn, [input "f" fn];
+      s_out_fn, [input "x" int];
+      s_both, [input "f" fn];
+      s_ctx_fn, [input "x" int; { (input "rate" fn) with is_context = true }];
+    ]
 
 let ( !! ) (n, _) = t (TStruct n)
 
@@ -119,4 +161,52 @@ let () =
       in
       if wrong <> [] then Tezt.Test.fail "%s" (String.concat "\n" wrong);
       Lwt.return_unit);
+  Tezt.Test.register ~__FILE__
+    ~title:"a scope's results: a call, a literal or refused"
+    ~tags:["unit"; "fillable"] (fun () ->
+      let form role (struct_name, _) =
+        match
+          Editor.scope_value_form role decl_ctx ~scope_inputs struct_name
+        with
+        | Ok (Call _) -> "call"
+        | Ok Literal -> "literal"
+        | Error _ -> "refused"
+      in
+      (* results, test editor input, "run with" input, expected output *)
+      let table =
+        [
+          s_none_out, ("call", "literal", "literal");
+          s_in_fn_out, ("literal", "literal", "literal");
+          s_out_fn_out, ("call", "refused", "refused");
+          s_both_out, ("refused", "refused", "refused");
+          s_ctx_fn_out, ("call", "literal", "literal");
+          (* no scope's results: the literal's fields decide *)
+          with_fn, ("literal", "literal", "literal");
+        ]
+      in
+      let wrong =
+        List.filter_map
+          (fun (s, expected) ->
+            let got =
+              form (Input Test_editor) s, form (Input Run_with) s, form Output s
+            in
+            if got = expected then None
+            else
+              let e, r, o = got in
+              Some
+                (Printf.sprintf "%s: test editor %s, run with %s, output %s"
+                   (StructName.to_string (fst s))
+                   e r o))
+          table
+      in
+      if wrong <> [] then Tezt.Test.fail "%s" (String.concat "\n" wrong);
+      Lwt.return_unit);
+  Tezt.Test.register ~__FILE__
+    ~title:"a call leaves out a context variable it cannot give"
+    ~tags:["unit"; "fillable"] (fun () ->
+      match Editor.call_inputs decl_ctx ~scope_inputs s_ctx_fn with
+      | [{ name = "x"; _ }] -> Lwt.return_unit
+      | l ->
+        Tezt.Test.fail "S_ctx_fn's call offers [%s], expected [x]"
+          (String.concat "; " (List.map (fun (i : Editor.input) -> i.name) l)));
   Tezt.Test.run ()

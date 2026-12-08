@@ -150,17 +150,18 @@ written=$(cd "$ref_scratch" && catala testcase read test_calls.catala_en | catal
 echo "$written" | grep -q -- '-- k: 2' \
     || { echo "FAIL: a call's context variable was not written back: $written"; exit 1; }
 out=$(cd "$ref_scratch" && catala testcase generate calls.catala_en --scope Gives 2>&1)
-echo "$out" | grep -q "a scope's results (s)" \
+echo "$out" | grep -q "which an expected value cannot write (s)" \
     || { echo "FAIL: a scope-typed output should be refused: $out"; exit 1; }
 # a plain input missing from a call reads as unset (Catala rejects it only at dcalc)
 sed 's/{ -- x: 1 -- k: 2 }/{ -- k: 2 }/' "$ref_scratch/test_calls.catala_en" > "$ref_scratch/test_call_missing.catala_en"
 written=$(cd "$ref_scratch" && catala testcase read test_call_missing.catala_en | catala testcase write -l en)
 echo "$written" | grep -q -- '-- x: impossible' \
     || { echo "FAIL: a call's missing input was not read as unset: $written"; exit 1; }
-# results holding no function stay a struct literal
-written=$(cd "$ref_scratch" && catala testcase read test_plain_results.catala_en | catala testcase write -l en)
-echo "$written" | grep -q 'Calls.Plain { -- y: 5 }' \
-    || { echo "FAIL: a scope's plain results were not read as a struct: $written"; exit 1; }
+# a literal where the test editor now writes a call (Plain takes nothing) does
+# not fit: read refuses, the recovery view gets the rest
+out=$(cd "$ref_scratch" && catala testcase read test_plain_results.catala_en 2>&1)
+echo "$out" | grep -q 'in.p: expected output of Calls.Plain, got Calls.Plain' \
+    || { echo "FAIL: a literal of callable results should not fit: $out"; exit 1; }
 # drift: an input added to a called scope is a new field of the call
 sed -i 's/  input x content integer/  input x content integer\n  input x2 content integer/' "$ref_scratch/calls.catala_en"
 ( cd "$ref_scratch" && clerk start >/dev/null 2>&1 )
@@ -195,6 +196,44 @@ printf '```catala\nscope Broken:\n  definition\n```\n' > "$ref_scratch/test_mood
 ( cd "$ref_scratch" && catala testcase rebuild test_moods.catala_en 2>/dev/null ) | grep -q 'WorkingCopyUnreadable' \
   || { echo "FAIL: an unreadable working copy was ignored without a note"; exit 1; }
 rm -rf "$ref_scratch"
+
+# ── a scope's results: a call, a literal, or refused ────────────────────────
+# Editor.scope_value_form as each editor sees it, in forms.catala_en: T_x takes
+# the results of S_x, Gives_x gives them.
+form() { # editor scope
+    catala testcase generate forms.catala_en --scope "$2" --editor "$1" 2>/dev/null \
+    | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const s=(Array.isArray(d)?d[0]:d).tested_scope;
+        const t=s.inputs.s?s.inputs.s.typ:s.outputs.s;console.log(t[0]==="TScopeCall"?"call":"literal")' 2>/dev/null \
+    || echo refused
+}
+while read -r editor scope expected; do
+    got=$(form "$editor" "$scope")
+    [ "$got" = "$expected" ] || { echo "FAIL: $editor $scope: $got, expected $expected"; exit 1; }
+done <<'TABLE'
+test     T_none       call
+run-with T_none       literal
+test     T_in_fn      literal
+run-with T_in_fn      literal
+test     T_out_fn     call
+run-with T_out_fn     refused
+test     T_both       refused
+run-with T_both       refused
+test     T_ctx_fn     call
+run-with T_ctx_fn     literal
+test     Gives_none   literal
+run-with Gives_none   literal
+test     Gives_out_fn refused
+run-with Gives_out_fn refused
+TABLE
+# the call leaves out the context variable it cannot give
+catala testcase generate forms.catala_en --scope T_ctx_fn --default-values \
+    | catala testcase write -l en \
+    | grep -q -- 'output of Forms.S_ctx_fn with { -- x: 0 }' \
+    || { echo "FAIL: a call to S_ctx_fn should give x alone"; exit 1; }
+catala testcase generate formes_fr.catala_fr --scope T_aucune --default-values \
+    | catala testcase write -l fr | tr -s ' \n' ' ' \
+    | grep -q -- 'résultat de Formes_fr.S_aucune avec { -- x: 0 }' \
+    || { echo "FAIL: the French call to S_aucune"; exit 1; }
 
 # ── partial read ────────────────────────────────────────────────────────────
 # A healthy test must survive recovery intact: write the recovery back out and
