@@ -198,7 +198,7 @@ printf '```catala\nscope Broken:\n  definition\n```\n' > "$ref_scratch/test_mood
 rm -rf "$ref_scratch"
 
 # ── a scope's results: a call, a literal, or refused ────────────────────────
-# Editor.scope_value_form as each editor sees it, in forms.catala_en: T_x takes
+# Editor.representation as each editor sees it, in forms.catala_en: T_x takes
 # the results of S_x, Gives_x gives them.
 form() { # editor scope
     catala testcase generate forms.catala_en --scope "$2" --editor "$1" 2>/dev/null \

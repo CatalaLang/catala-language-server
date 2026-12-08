@@ -28,33 +28,52 @@ type t =
   | Test_editor  (** Writes Catala, calls included. *)
   | Run_with  (** Passes JSON, which cannot hold a call. *)
 
-(** Where a value goes: an input that this editor fills, or an expected output,
-    which every editor writes as a literal. *)
-type role = Input of t | Output
-
-type form =
+(** How a value of a struct is given. *)
+type representation =
   | Call of ScopeName.t  (** [output of S with { -- x: ... }] *)
   | Literal  (** [S { -- y: ... }], or any other struct's literal *)
 
+(** Why a value cannot be given. [refusal_to_string] words it. *)
+type refusal =
+  | Unsupported of string
+      (** A type no editor gives, e.g. ["function type"]. *)
+  | Function_in_results of { scope : ScopeName.t; asserted : bool }
+      (** No literal of [scope]'s results, and no call either: "run with", or an
+          expected value when [asserted]. *)
+  | Cannot_enter_input of {
+      scope : ScopeName.t;
+      var : string;
+      because : refusal;
+    }
+      (** In the test editor: no literal of [scope]'s results, and no call since
+          its input [var] cannot be entered. *)
+  | Unknown_inputs of ScopeName.t
+      (** In the test editor: no literal of the scope's results, and no call
+          since its inputs are unknown. *)
+  | In_variable of { var : string; because : refusal }
+      (** [can_test]: the tested scope's [var] cannot be given or expected. *)
+
+val refusal_to_string : refusal -> string
+
 type input = { name : string; typ : typ; is_context : bool }
 
-val scope_value_form :
-  role ->
+val representation :
+  t ->
   decl_ctx ->
   scope_inputs:(ScopeName.t -> input list option) ->
   StructName.t ->
-  (form, string) result
-(** How a value of this struct is entered, or why it cannot be. Only a scope's
-    results have a choice; any other struct is a [Literal].
+  (representation, refusal) result
+(** How an input of this struct is given in this editor. Only a scope's results
+    have a choice; any other struct is a [Literal].
 
-    A literal of a scope's results can be written when they hold no function,
+    A literal of a scope's results is possible when they hold no function,
     however deep; a call, when the test editor can enter every input of the
     scope ([scope_inputs]: [None] if unknown) but its context variables: one it
     cannot enter is left out of the call, and keeps its default. Hence:
-    - an input, in the test editor: a call if it can be entered, else a literal
-      if it can be written, else refused;
-    - an input, in "run with": a literal if it can be written, else refused;
-    - an expected output, in either editor: the same;
+    - an input, in the test editor: a call if possible, else a literal if
+      possible, else refused;
+    - an input, in "run with": a literal if possible, else refused;
+    - an expected value of an output ([can_assert]), in either editor: the same;
     - a struct that is no scope's results: a literal.
 
     With
@@ -72,20 +91,21 @@ val scope_value_form :
     editor could give it; if [x] were a function too, neither. A function
     context variable of S changes none of this: the call leaves it out. *)
 
-val why_not_input :
+val can_represent :
   t ->
   decl_ctx ->
   scope_inputs:(ScopeName.t -> input list option) ->
   typ ->
-  string option
-(** [None] when the user can, else why. *)
+  (unit, refusal) result
+(** Can an input of this type be given in this editor? *)
 
-val why_not_output : decl_ctx -> typ -> string option
+val can_assert : decl_ctx -> typ -> (unit, refusal) result
+(** Can a value of this type be expected for an output? *)
 
 val all_scopes : Desugared.Ast.program -> Desugared.Ast.scope ScopeName.Map.t
 (** The program's scopes and those of the modules it uses. *)
 
-val call_inputs :
+val call_arguments :
   decl_ctx ->
   scope_inputs:(ScopeName.t -> input list option) ->
   ScopeName.t ->
@@ -97,10 +117,11 @@ val call_inputs :
 val inputs : Desugared.Ast.scope -> input list
 (** What a scope takes, context variables included. *)
 
-val inputs_in :
+val find_inputs :
   Desugared.Ast.scope ScopeName.Map.t -> ScopeName.t -> input list option
 (** [inputs] of a scope found in the map, for [scope_inputs]. *)
 
-val why_not : t -> Desugared.Ast.program -> Desugared.Ast.scope -> string option
-(** [None] when the editor can enter every input of the scope and show every
-    output, else why, naming the variable. *)
+val can_test :
+  t -> Desugared.Ast.program -> Desugared.Ast.scope -> (unit, refusal) result
+(** Can the editor give every input of the scope and expect every output? If
+    not, an [In_variable] naming the variable. *)

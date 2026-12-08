@@ -125,21 +125,30 @@ type ctx = {
   scopes : I.scope ScopeName.Map.t;
       (** To describe a call: Catala builds a scope's input struct only at
           dcalc. *)
-  role : Editor.role;  (** Where the value goes: a call or a literal. *)
+  editor : Editor.t option;
+      (** The editor an input is given in; [None] for an expected value. *)
 }
+
+(* An expected value is a literal, if any. *)
+let representation ctx name =
+  match ctx.editor with
+  | Some editor ->
+    Editor.representation editor ctx.decl_ctx
+      ~scope_inputs:(Editor.find_inputs ctx.scopes)
+      name
+  | None ->
+    Result.map
+      (fun () -> Editor.Literal)
+      (Editor.can_assert ctx.decl_ctx (TStruct name, Pos.void))
 
 let rec get_typ lang ctx = function
   | TLit tlit, _ -> get_typ_literal tlit
   | TTuple tl, _ -> O.TTuple (List.map (get_typ lang ctx) tl)
   | TStruct name, _ -> (
-    match
-      Editor.scope_value_form ctx.role ctx.decl_ctx
-        ~scope_inputs:(Editor.inputs_in ctx.scopes)
-        name
-    with
+    match representation ctx name with
     | Ok Literal -> O.TStruct (get_struct lang ctx name)
     | Ok (Call scope) -> O.TScopeCall (get_scope_call lang ctx scope)
-    | Error why -> raise (Unsupported why))
+    | Error why -> raise (Unsupported (Editor.refusal_to_string why)))
   | TEnum name, _ -> O.TEnum (get_enum lang ctx name)
   | TOption ty, _ -> O.TOption (get_typ lang ctx ty)
   | TArray ty, _ -> O.TArray (get_typ lang ctx ty)
@@ -179,8 +188,8 @@ and get_scope_call lang ctx scope =
       O.scope_name = qualified_struct_name lang info.out_struct_name;
       inputs =
         scope_inputs lang ctx
-          (Editor.call_inputs ctx.decl_ctx
-             ~scope_inputs:(Editor.inputs_in ctx.scopes)
+          (Editor.call_arguments ctx.decl_ctx
+             ~scope_inputs:(Editor.find_inputs ctx.scopes)
              scope);
     }
 
@@ -373,31 +382,33 @@ let get_source_position pos =
     law_headings = Pos.get_law_info pos;
   }
 
-let model_ctx (prg : I.program) role : ctx =
-  { decl_ctx = prg.program_ctx; scopes = Editor.all_scopes prg; role }
+let model_ctx (prg : I.program) editor : ctx =
+  { decl_ctx = prg.program_ctx; scopes = Editor.all_scopes prg; editor }
 
 let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
-  let decl_ctx = prg.program_ctx in
-  let scope_inputs = Editor.inputs_in (Editor.all_scopes prg) in
-  let rec process_typ role (acc : ModuleName.Set.t) ty =
-    let process_typ = process_typ role in
+  let ctx = model_ctx prg (Some editor) in
+  let decl_ctx = ctx.decl_ctx in
+  let rec process_typ ctx (acc : ModuleName.Set.t) ty =
+    let process_typ = process_typ ctx in
     match Mark.remove ty with
     | TLit _ -> acc
     | TTuple tl -> List.fold_left process_typ acc tl
     | TStruct sname -> (
       let p = StructName.path sname in
       let acc = ModuleName.Set.add_seq (List.to_seq p) acc in
-      match Editor.scope_value_form role decl_ctx ~scope_inputs sname with
+      match representation ctx sname with
       | Ok (Call called) ->
         (* A call needs what the scope takes, not what it gives. *)
-        Editor.call_inputs decl_ctx ~scope_inputs called
+        Editor.call_arguments decl_ctx
+          ~scope_inputs:(Editor.find_inputs ctx.scopes)
+          called
         |> List.fold_left
              (fun acc (i : Editor.input) -> process_typ acc i.typ)
              acc
       | Ok Literal ->
         let sfields = StructName.Map.find sname decl_ctx.ctx_structs in
         StructField.Map.fold (fun _ ty acc -> process_typ acc ty) sfields acc
-      | Error why -> raise (Unsupported why))
+      | Error why -> raise (Unsupported (Editor.refusal_to_string why)))
     | TEnum ename ->
       let p = EnumName.path ename in
       let acc = ModuleName.Set.add_seq (List.to_seq p) acc in
@@ -418,11 +429,11 @@ let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
   in
   let acc =
     List.fold_left
-      (fun acc (i : Editor.input) -> process_typ (Input editor) acc i.typ)
+      (fun acc (i : Editor.input) -> process_typ ctx acc i.typ)
       ModuleName.Set.empty (Editor.inputs scope)
   in
   StructField.Map.fold
-    (fun _ ty acc -> process_typ Output acc ty)
+    (fun _ ty acc -> process_typ { ctx with editor = None } acc ty)
     (StructName.Map.find outputs decl_ctx.ctx_structs)
     acc
   |> ModuleName.Set.elements
@@ -434,14 +445,14 @@ let get_scope_def
     (sc : I.scope)
     ~tested_module : O.scope_def =
   let lang = prg.program_lang in
-  let ctx = model_ctx prg (Input editor) in
+  let ctx = model_ctx prg (Some editor) in
   let module_name = ModuleName.to_string tested_module in
   let info = ScopeName.Map.find sc.scope_uid ctx.decl_ctx.ctx_scopes in
-  (match Editor.why_not editor prg sc with
-  | Some why -> raise (Unsupported why)
-  | None -> ());
+  (match Editor.can_test editor prg sc with
+  | Error why -> raise (Unsupported (Editor.refusal_to_string why))
+  | Ok () -> ());
   let outputs =
-    (get_struct lang { ctx with role = Output } info.out_struct_name).fields
+    (get_struct lang { ctx with editor = None } info.out_struct_name).fields
   in
   {
     O.name = ScopeName.base sc.scope_uid;

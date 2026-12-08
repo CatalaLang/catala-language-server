@@ -17,7 +17,7 @@
 (* In scope-calls/calls.catala_en, [Uses] takes a scope's results holding a
    function (a call), [Plain] an integer, [Apply] a function; [Uses] and
    [Plain] also have a context variable. Each [T_x] takes the results of
-   [Forms.S_x], one case of [Editor.scope_value_form]; [Gives_x] gives them. *)
+   [Forms.S_x], one case of [Editor.representation]; [Gives_x] gives them. *)
 
 open Catala_utils
 open Server_types

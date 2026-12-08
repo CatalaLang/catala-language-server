@@ -21,24 +21,59 @@ type Pos.attr += TestDescription of string
 type Pos.attr += TestTitle of string
 type Pos.attr += ArrayItemLabel of string
 type t = Test_editor | Run_with
-type role = Input of t | Output
-type form = Call of ScopeName.t | Literal
+type representation = Call of ScopeName.t | Literal
+
+type refusal =
+  | Unsupported of string
+  | Function_in_results of { scope : ScopeName.t; asserted : bool }
+  | Cannot_enter_input of {
+      scope : ScopeName.t;
+      var : string;
+      because : refusal;
+    }
+  | Unknown_inputs of ScopeName.t
+  | In_variable of { var : string; because : refusal }
+
+let rec refusal_to_string = function
+  | Unsupported what -> what
+  | Function_in_results { scope; asserted } ->
+    Printf.sprintf "the results of %s hold a function, which %s"
+      (ScopeName.to_string scope)
+      (if asserted then "an expected value cannot write"
+       else "\"run with\" cannot pass")
+  | Cannot_enter_input { scope; var; because } ->
+    Printf.sprintf
+      "the results of %s hold a function, so only a call gives them, but its \
+       input %s cannot be entered (%s)"
+      (ScopeName.to_string scope)
+      var
+      (refusal_to_string because)
+  | Unknown_inputs scope ->
+    Printf.sprintf
+      "the results of %s hold a function, so only a call gives them, but its \
+       inputs are unknown"
+      (ScopeName.to_string scope)
+  | In_variable { var; because } ->
+    Printf.sprintf "%s (%s)" (refusal_to_string because) var
+
+(* Where a value goes: an input given in an editor, or an expected value. *)
+type use = Input of t | Assertion
 type input = { name : string; typ : typ; is_context : bool }
 
-let rec holds_function decl_ctx (ty : typ) =
-  let holds = holds_function decl_ctx in
+let rec has_function decl_ctx (ty : typ) =
+  let has = has_function decl_ctx in
   match Mark.remove ty with
   | TArrow _ -> true
-  | TTuple l -> List.exists holds l
+  | TTuple l -> List.exists has l
   | TStruct n ->
     StructField.Map.exists
-      (fun _ t -> holds t)
+      (fun _ t -> has t)
       (StructName.Map.find n decl_ctx.ctx_structs)
   | TEnum n ->
     EnumConstructor.Map.exists
-      (fun _ t -> holds t)
+      (fun _ t -> has t)
       (EnumName.Map.find n decl_ctx.ctx_enums)
-  | TOption t | TArray t | TDefault t -> holds t
+  | TOption t | TArray t | TDefault t -> has t
   | _ -> false
 
 let results_of decl_ctx name =
@@ -47,21 +82,25 @@ let results_of decl_ctx name =
       if StructName.equal info.out_struct_name name then Some scope else acc)
     decl_ctx.ctx_scopes None
 
-let rec why_not_typ role ~scope_inputs decl_ctx (ty : typ) : string option =
-  let why = why_not_typ role ~scope_inputs decl_ctx in
-  let first f l = List.find_map f l in
+let rec first f = function
+  | [] -> Ok ()
+  | x :: l -> ( match f x with Ok () -> first f l | error -> error)
+
+let rec represent use ~scope_inputs decl_ctx (ty : typ) =
+  let represent = represent use ~scope_inputs decl_ctx in
+  let unsupported what = Error (Unsupported what) in
   match Mark.remove ty with
-  | TLit TUnit -> Some "unit type"
-  | TLit TPos -> Some "position type"
-  | TLit _ -> None
-  | TTuple l -> first why l
+  | TLit TUnit -> unsupported "unit type"
+  | TLit TPos -> unsupported "position type"
+  | TLit _ -> Ok ()
+  | TTuple l -> first represent l
   | TStruct name -> (
-    match scope_value_form role decl_ctx ~scope_inputs name with
-    | Error why -> Some why
-    | Ok (Call _) -> None
+    match representation_in use decl_ctx ~scope_inputs name with
+    | Error _ as refused -> refused
+    | Ok (Call _) -> Ok ()
     | Ok Literal ->
       first
-        (fun (_, t) -> why t)
+        (fun (_, t) -> represent t)
         (StructField.Map.bindings
            (StructName.Map.find name decl_ctx.ctx_structs)))
   | TEnum name ->
@@ -69,70 +108,60 @@ let rec why_not_typ role ~scope_inputs decl_ctx (ty : typ) : string option =
       (fun (_, t) ->
         (* a constructor without payload carries unit *)
         match Mark.remove t with
-        | TLit TUnit -> None
-        | _ -> why t)
+        | TLit TUnit -> Ok ()
+        | _ -> represent t)
       (EnumConstructor.Map.bindings (EnumName.Map.find name decl_ctx.ctx_enums))
-  | TOption t | TArray t -> why t
-  | TArrow _ -> Some "function type"
-  | TDefault _ -> Some "default type"
-  | TForAll _ -> Some "wildcard type"
-  | TVar _ -> Some "type variable"
-  | TClosureEnv -> Some "closure type"
-  | TError -> Some "error type"
-  | TAbstract _ -> Some "abstract type"
+  | TOption t | TArray t -> represent t
+  | TArrow _ -> unsupported "function type"
+  | TDefault _ -> unsupported "default type"
+  | TForAll _ -> unsupported "wildcard type"
+  | TVar _ -> unsupported "type variable"
+  | TClosureEnv -> unsupported "closure type"
+  | TError -> unsupported "error type"
+  | TAbstract _ -> unsupported "abstract type"
 
-and scope_value_form role decl_ctx ~scope_inputs name =
+and representation_in use decl_ctx ~scope_inputs name =
   match results_of decl_ctx name with
   | None -> Ok Literal
   | Some scope -> (
-    let can_literal = not (holds_function decl_ctx (TStruct name, Pos.void)) in
-    let no_literal =
-      Printf.sprintf "the results of %s hold a function"
-        (ScopeName.to_string scope)
-    in
-    match role with
-    | Input Test_editor -> (
-      let why_no_call =
-        match scope_inputs scope with
-        | None -> Some "its inputs are unknown"
-        | Some inputs ->
-          List.find_map
-            (fun i ->
-              (* a context variable the call cannot give keeps its default *)
-              if i.is_context then None
-              else
-                Option.map
-                  (Printf.sprintf "its input %s cannot be entered (%s)" i.name)
-                  (why_not_typ role ~scope_inputs decl_ctx i.typ))
-            inputs
-      in
-      match why_no_call with
-      | None -> Ok (Call scope)
-      | Some _ when can_literal -> Ok Literal
-      | Some why ->
-        Error
-          (Printf.sprintf "%s, so only a call gives them, but %s" no_literal why)
-      )
-    | Input Run_with | Output ->
-      if can_literal then Ok Literal
-      else
-        Error
-          (Printf.sprintf "%s, which %s" no_literal
-             (match role with
-             | Input _ -> "\"run with\" cannot pass"
-             | Output -> "an expected value cannot write")))
+    let literal = not (has_function decl_ctx (TStruct name, Pos.void)) in
+    let call = lazy (callable decl_ctx ~scope_inputs scope) in
+    match use, call, literal with
+    | Input Test_editor, (lazy (Ok ())), _ -> Ok (Call scope)
+    | _, _, true -> Ok Literal
+    | Input Test_editor, (lazy (Error why)), false -> Error why
+    | Input Run_with, _, false ->
+      Error (Function_in_results { scope; asserted = false })
+    | Assertion, _, false ->
+      Error (Function_in_results { scope; asserted = true }))
 
-let why_not_input editor decl_ctx ~scope_inputs =
-  why_not_typ (Input editor) ~scope_inputs decl_ctx
+and callable decl_ctx ~scope_inputs scope =
+  match scope_inputs scope with
+  | None -> Error (Unknown_inputs scope)
+  | Some inputs ->
+    first
+      (fun i ->
+        (* a context variable the call cannot give keeps its default *)
+        if i.is_context then Ok ()
+        else
+          Result.map_error
+            (fun because -> Cannot_enter_input { scope; var = i.name; because })
+            (represent (Input Test_editor) ~scope_inputs decl_ctx i.typ))
+      inputs
 
-let why_not_output decl_ctx =
-  why_not_typ Output ~scope_inputs:(fun _ -> None) decl_ctx
+let representation editor = representation_in (Input editor)
 
-let call_inputs decl_ctx ~scope_inputs scope =
+let can_represent editor decl_ctx ~scope_inputs =
+  represent (Input editor) ~scope_inputs decl_ctx
+
+let can_assert decl_ctx =
+  represent Assertion ~scope_inputs:(fun _ -> None) decl_ctx
+
+let call_arguments decl_ctx ~scope_inputs scope =
   List.filter
     (fun i ->
       (not i.is_context)
-      || why_not_input Test_editor decl_ctx ~scope_inputs i.typ = None)
+      || Result.is_ok (can_represent Test_editor decl_ctx ~scope_inputs i.typ))
     (Option.get (scope_inputs scope))
 
 module I = Desugared.Ast
@@ -171,20 +200,20 @@ let inputs scope =
       | Reentrant -> Some { name; typ; is_context = true })
     (io_vars scope)
 
-let inputs_in scopes s = Option.map inputs (ScopeName.Map.find_opt s scopes)
+let find_inputs scopes s = Option.map inputs (ScopeName.Map.find_opt s scopes)
 
-let why_not editor (prg : I.program) (scope : I.scope) =
-  let scope_inputs = inputs_in (all_scopes prg) in
-  List.find_map
-    (fun (name, ty, input, is_output) ->
-      let why =
-        match
-          if input <> Catala_runtime.NoInput then
-            why_not_input editor prg.program_ctx ~scope_inputs ty
-          else None
-        with
-        | None when is_output -> why_not_output prg.program_ctx ty
-        | why -> why
-      in
-      Option.map (fun why -> Printf.sprintf "%s (%s)" why name) why)
+let can_test editor (prg : I.program) (scope : I.scope) =
+  let decl_ctx = prg.program_ctx in
+  let scope_inputs = find_inputs (all_scopes prg) in
+  let ( let* ) = Result.bind in
+  first
+    (fun (var, ty, input, is_output) ->
+      Result.map_error
+        (fun because -> In_variable { var; because })
+        (let* () =
+           if input <> Catala_runtime.NoInput then
+             can_represent editor decl_ctx ~scope_inputs ty
+           else Ok ()
+         in
+         if is_output then can_assert decl_ctx ty else Ok ()))
     (io_vars scope)

@@ -38,7 +38,7 @@ let apply_out = struct_ "Apply" (fields ["g", fn])
 let plain = ScopeName.fresh [] (name "Plain")
 let plain_out = struct_ "Plain" (fields ["y", int])
 
-(* The cases of [Editor.scope_value_form]: a function among the inputs, the
+(* The cases of [Editor.representation]: a function among the inputs, the
    outputs, both or neither, or as a context variable. *)
 let scope s = ScopeName.fresh [] (name s)
 let s_none = scope "S_none"
@@ -142,12 +142,13 @@ let () =
         List.filter_map
           (fun (what, ty, enter, run_with, expect) ->
             let enter_in editor =
-              Editor.why_not_input editor decl_ctx ~scope_inputs ty = None
+              Result.is_ok
+                (Editor.can_represent editor decl_ctx ~scope_inputs ty)
             in
             let got =
               ( enter_in Editor.Test_editor,
                 enter_in Editor.Run_with,
-                Editor.why_not_output decl_ctx ty = None )
+                Result.is_ok (Editor.can_assert decl_ctx ty) )
             in
             if got = (enter, run_with, expect) then None
             else
@@ -164,12 +165,17 @@ let () =
   Tezt.Test.register ~__FILE__
     ~title:"a scope's results: a call, a literal or refused"
     ~tags:["unit"; "fillable"] (fun () ->
-      let form role (struct_name, _) =
+      let form editor (struct_name, _) =
         match
-          Editor.scope_value_form role decl_ctx ~scope_inputs struct_name
+          Editor.representation editor decl_ctx ~scope_inputs struct_name
         with
         | Ok (Call _) -> "call"
         | Ok Literal -> "literal"
+        | Error _ -> "refused"
+      in
+      let asserted (struct_name, _) =
+        match Editor.can_assert decl_ctx (TStruct struct_name, Pos.void) with
+        | Ok () -> "literal"
         | Error _ -> "refused"
       in
       (* results, test editor input, "run with" input, expected output *)
@@ -180,16 +186,15 @@ let () =
           s_out_fn_out, ("call", "refused", "refused");
           s_both_out, ("refused", "refused", "refused");
           s_ctx_fn_out, ("call", "literal", "literal");
-          (* no scope's results: the literal's fields decide *)
-          with_fn, ("literal", "literal", "literal");
+          (* no scope's results: a literal, whose fields decide; an expected
+             value is checked whole *)
+          with_fn, ("literal", "literal", "refused");
         ]
       in
       let wrong =
         List.filter_map
           (fun (s, expected) ->
-            let got =
-              form (Input Test_editor) s, form (Input Run_with) s, form Output s
-            in
+            let got = form Test_editor s, form Run_with s, asserted s in
             if got = expected then None
             else
               let e, r, o = got in
@@ -204,7 +209,7 @@ let () =
   Tezt.Test.register ~__FILE__
     ~title:"a call leaves out a context variable it cannot give"
     ~tags:["unit"; "fillable"] (fun () ->
-      match Editor.call_inputs decl_ctx ~scope_inputs s_ctx_fn with
+      match Editor.call_arguments decl_ctx ~scope_inputs s_ctx_fn with
       | [{ name = "x"; _ }] -> Lwt.return_unit
       | l ->
         Tezt.Test.fail "S_ctx_fn's call offers [%s], expected [x]"

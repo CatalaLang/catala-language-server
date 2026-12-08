@@ -429,7 +429,7 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
           | [(_, rule)] ->
             let e = Expr.unbox_closed rule.rule_cons in
             let value =
-              get_value prg.program_lang (model_ctx (Input Test_editor)) e
+              get_value prg.program_lang (model_ctx (Some Test_editor)) e
             in
             Some { O.value; pos = Some (get_source_position (Expr.pos e)) }
           | rules ->
@@ -492,7 +492,7 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
                 ScopeVar.format scope_var;
             ScopeVar.Map.add scope_var
               {
-                O.value = get_value prg.program_lang (model_ctx Output) value;
+                O.value = get_value prg.program_lang (model_ctx None) value;
                 pos = Some (get_source_position pos);
               }
               acc
@@ -731,7 +731,7 @@ let interpret_program dcalc_prg scope_name build_term_to_interp =
 (* A run's results, as the test's outputs typed by the output struct. *)
 let test_outputs_of desugared_prg out_struct actual_results =
   let lang = desugared_prg.I.program_lang
-  and ctx = model_ctx desugared_prg Output in
+  and ctx = model_ctx desugared_prg None in
   List.map
     (fun (field, value_expr) ->
       let pos = Some (get_source_position (Expr.pos value_expr)) in
@@ -895,7 +895,7 @@ let run_test include_dirs options testing_scope =
     |> List.map
          (proj_diff
             (get_value desugared_prg.program_lang
-               (model_ctx desugared_prg Output)))
+               (model_ctx desugared_prg None)))
   in
   let assert_failures = not (failed_asserts = []) in
   let test_run = { O.test; O.assert_failures; O.diffs } in
@@ -1038,7 +1038,7 @@ let list_scopes include_dirs options =
         | sc -> (
           if
             scope_inputs prg.program_lang
-              (model_ctx prg (Input Test_editor))
+              (model_ctx prg (Some Test_editor))
               (Editor.inputs sc)
             = []
           then

@@ -160,7 +160,7 @@ let editor_can_fill editor (desugared : Desugared.Ast.program) scope =
   match
     Shared_ast.ScopeName.Map.find_opt scope desugared.program_root.module_scopes
   with
-  | Some sc -> Editor.why_not editor desugared sc = None
+  | Some sc -> Result.is_ok (Editor.can_test editor desugared sc)
   | None ->
     (* Hiding it would pass for "cannot fill". *)
     Format.kasprintf failwith "%s: scope %a missing from the desugared program"
