@@ -16,13 +16,20 @@
     pickers and the testcase plugin. *)
 
 open Shared_ast
+open Catala_utils
 
-type editor =
+type Pos.attr += TestUi
+type Pos.attr += Uid of string
+type Pos.attr += TestDescription of string
+type Pos.attr += TestTitle of string
+type Pos.attr += ArrayItemLabel of string
+
+type t =
   | Test_editor  (** Writes Catala, calls included. *)
   | Run_with  (** Passes JSON, which cannot hold a call. *)
 
 val why_not_input :
-  editor ->
+  t ->
   decl_ctx ->
   scope_inputs:(ScopeName.t -> typ list option) ->
   typ ->
@@ -43,7 +50,6 @@ val io_typs : outputs:bool -> Desugared.Ast.scope -> typ list
 (** The types of what a scope takes, context variables included, and with
     [outputs] of what it gives. *)
 
-val why_not :
-  editor -> Desugared.Ast.program -> Desugared.Ast.scope -> string option
+val why_not : t -> Desugared.Ast.program -> Desugared.Ast.scope -> string option
 (** [None] when the editor can enter every input of the scope and show every
     output, else why, naming the variable. *)

@@ -59,7 +59,7 @@ let listed_scopes editor =
   in
   let get_prog _ = Lwt.return_some (r.prg, r.desugared) in
   let open Lwt.Syntax in
-  let+ entrypoints = Projects.list_entrypoints ~get_prog project params in
+  let+ entrypoints = Entrypoints.list ~get_prog project params in
   List.filter_map
     (fun (e : Catala_types_t.entrypoint) ->
       match e.entrypoint with

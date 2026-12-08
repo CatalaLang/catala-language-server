@@ -131,7 +131,7 @@ let rec get_typ lang ctx = function
   | TLit tlit, _ -> get_typ_literal tlit
   | TTuple tl, _ -> O.TTuple (List.map (get_typ lang ctx) tl)
   | TStruct name, _ -> (
-    match Fillable.scope_to_call ctx.decl_ctx name with
+    match Editor.scope_to_call ctx.decl_ctx name with
     | None -> O.TStruct (get_struct lang ctx name)
     | Some scope -> O.TScopeCall (get_scope_call lang ctx scope))
   | TEnum name, _ -> O.TEnum (get_enum lang ctx name)
@@ -246,12 +246,6 @@ and get_enum (lang : Global.backend_lang) (ctx : ctx) enum_name =
     in
     { O.enum_name; constructors; ctor_attrs }
 
-type Pos.attr += TestUi
-type Pos.attr += Uid of string
-type Pos.attr += TestDescription of string
-type Pos.attr += TestTitle of string
-type Pos.attr += ArrayItemLabel of string
-
 (** Default placeholder for uninitialized inputs: empty array for TArray, Absent
     for TOption, explicit Unset for everything else. *)
 let unset_default_value (typ : O.typ) : O.value_def =
@@ -269,8 +263,8 @@ let rec get_value : type a.
   let pos = Expr.pos e in
   let attrs =
     Pos.get_attrs pos (function
-      | Uid s -> Some (O.Uid s)
-      | ArrayItemLabel s -> Some (O.ArrayItemLabel s)
+      | Editor.Uid s -> Some (O.Uid s)
+      | Editor.ArrayItemLabel s -> Some (O.ArrayItemLabel s)
       | _ -> None)
   in
   let value =
@@ -383,11 +377,11 @@ let get_source_position pos =
   }
 
 let model_ctx (prg : I.program) : ctx =
-  { decl_ctx = prg.program_ctx; scopes = Fillable.all_scopes prg }
+  { decl_ctx = prg.program_ctx; scopes = Editor.all_scopes prg }
 
 let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
   let decl_ctx = prg.program_ctx in
-  let scopes = Fillable.all_scopes prg in
+  let scopes = Editor.all_scopes prg in
   let rec process_typ (acc : ModuleName.Set.t) ty =
     match Mark.remove ty with
     | TLit _ -> acc
@@ -395,11 +389,11 @@ let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
     | TStruct sname -> (
       let p = StructName.path sname in
       let acc = ModuleName.Set.add_seq (List.to_seq p) acc in
-      match Fillable.scope_to_call decl_ctx sname with
+      match Editor.scope_to_call decl_ctx sname with
       | Some called ->
         (* A call needs what the scope takes, not what it gives. *)
         ScopeName.Map.find called scopes
-        |> Fillable.io_typs ~outputs:false
+        |> Editor.io_typs ~outputs:false
         |> List.fold_left process_typ acc
       | None ->
         let sfields = StructName.Map.find sname decl_ctx.ctx_structs in
@@ -420,12 +414,12 @@ let retrieve_scope_module_deps (prg : I.program) (scope : I.scope) =
     | TAbstract _ -> raise (Unsupported "abstract type")
   in
   List.fold_left process_typ ModuleName.Set.empty
-    (Fillable.io_typs ~outputs:true scope)
+    (Editor.io_typs ~outputs:true scope)
   |> ModuleName.Set.elements
   |> List.map ModuleName.to_string
 
 let get_scope_def
-    ~(editor : Fillable.editor)
+    ~(editor : Editor.t)
     (prg : I.program)
     (sc : I.scope)
     ~tested_module : O.scope_def =
@@ -433,7 +427,7 @@ let get_scope_def
   let ctx = model_ctx prg in
   let module_name = ModuleName.to_string tested_module in
   let info = ScopeName.Map.find sc.scope_uid ctx.decl_ctx.ctx_scopes in
-  (match Fillable.why_not editor prg sc with
+  (match Editor.why_not editor prg sc with
   | Some why -> raise (Unsupported why)
   | None -> ());
   let outputs = (get_struct lang ctx info.out_struct_name).fields in

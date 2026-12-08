@@ -948,9 +948,7 @@ let rank_scope_candidates
       match sc.I.scope_visibility with
       | Private -> acc
       | _ -> (
-        match
-          get_scope_def ~editor:Fillable.Test_editor prg sc ~tested_module
-        with
+        match get_scope_def ~editor:Test_editor prg sc ~tested_module with
         | exception _ -> acc
         | def ->
           let declared =
@@ -1103,7 +1101,7 @@ let rebuild_broken_test
           emit_bare recovered
         | program -> (
           match
-            generate_test ~editor:Fillable.Test_editor target_name ~program []
+            generate_test ~editor:Test_editor target_name ~program []
               module_options
           with
           | exception e ->

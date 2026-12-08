@@ -367,7 +367,7 @@ let lookup_lenses file =
                   scope_sig
               then mk_no_input_lens scope_decl_name (range_of_pos p) @ acc
               else if
-                Projects.editor_can_fill `RunWith desugared scope_decl_name
+                Entrypoints.editor_can_fill `RunWith desugared scope_decl_name
               then mk_input_lens scope_decl_name (range_of_pos p) @ acc
               else acc
             | _ -> acc)

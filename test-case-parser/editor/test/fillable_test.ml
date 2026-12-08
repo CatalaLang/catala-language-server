@@ -100,12 +100,12 @@ let () =
         List.filter_map
           (fun (what, ty, enter, run_with, expect) ->
             let enter_in editor =
-              Fillable.why_not_input editor decl_ctx ~scope_inputs ty = None
+              Editor.why_not_input editor decl_ctx ~scope_inputs ty = None
             in
             let got =
-              ( enter_in Fillable.Test_editor,
-                enter_in Fillable.Run_with,
-                Fillable.why_not_output decl_ctx ty = None )
+              ( enter_in Editor.Test_editor,
+                enter_in Editor.Run_with,
+                Editor.why_not_output decl_ctx ty = None )
             in
             if got = (enter, run_with, expect) then None
             else

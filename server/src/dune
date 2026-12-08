@@ -36,7 +36,7 @@
   re
   catala_types_atd
   stdlib_aliases
-  fillable)
+  editor)
  (modules
   (:standard \ Main_lsp Main_dap))
  (preprocess

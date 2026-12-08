@@ -15,6 +15,12 @@
 open Catala_utils
 open Shared_ast
 
+type Pos.attr += TestUi
+type Pos.attr += Uid of string
+type Pos.attr += TestDescription of string
+type Pos.attr += TestTitle of string
+type Pos.attr += ArrayItemLabel of string
+
 let rec holds_function decl_ctx (ty : typ) =
   let holds = holds_function decl_ctx in
   match Mark.remove ty with
@@ -39,7 +45,7 @@ let scope_to_call decl_ctx name =
         if StructName.equal info.out_struct_name name then Some scope else acc)
       decl_ctx.ctx_scopes None
 
-type editor = Test_editor | Run_with
+type t = Test_editor | Run_with
 
 (* Without [scope_inputs] ("run with", outputs), calls are refused. *)
 let rec why_not_typ ?scope_inputs decl_ctx (ty : typ) : string option =

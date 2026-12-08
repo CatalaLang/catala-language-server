@@ -911,7 +911,7 @@ class catala_lsp_server =
                     | Skipped | Faulty _ | Partial _ -> Lwt.return_none
                     | Valid (_, r) -> Lwt.return_some (r.prg, r.desugared))
                 in
-                list_entrypoints ~get_prog project params)
+                Entrypoints.list ~get_prog project params)
               all_projects
           in
           let buf = Buffer.create 1024 in

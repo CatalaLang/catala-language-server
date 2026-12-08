@@ -321,7 +321,7 @@ let get_test_scopes prg =
   prg.I.program_root.module_scopes
   |> ScopeName.Map.filter (fun scope_name _scope ->
       Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) Test
-      && Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) TestUi)
+      && Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) Editor.TestUi)
   |> ScopeName.Map.keys
 
 (* `#[test]` without `#[testcase.testui]`: hand-written, may hold anything. The
@@ -331,7 +331,10 @@ let unowned_test_scopes prg =
   prg.I.program_root.module_scopes
   |> ScopeName.Map.filter (fun scope_name _scope ->
       Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) Test
-      && not (Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) TestUi))
+      && not
+           (Pos.has_attr
+              (Mark.get (ScopeName.get_info scope_name))
+              Editor.TestUi))
   |> ScopeName.Map.keys
 
 (* Raw newlines in a pre-joined string escape the message box. *)
@@ -357,12 +360,12 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
   in
   let description =
     get_single_attr ~default:"" info (function
-      | TestDescription s -> Some s
+      | Editor.TestDescription s -> Some s
       | _ -> None)
   in
   let title =
     get_single_attr ~default:"" info (function
-      | TestTitle s -> Some s
+      | Editor.TestTitle s -> Some s
       | _ -> None)
   in
   let subscope_var, tested_scope =
@@ -391,7 +394,7 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
     | m :: _ -> Some m
   in
   let base_test =
-    get_scope_test ~editor:Fillable.Test_editor ~tested_module prg
+    get_scope_test ~editor:Editor.Test_editor ~tested_module prg
       (ScopeName.to_string testing_scope_name)
       tested_scope
   in
@@ -783,8 +786,7 @@ let run_with_inputs
     retrieve_program include_dirs options tested_scope_name
   in
   let test =
-    get_scope_test ~editor:Fillable.Run_with desugared_prg "<abstract>"
-      scope_name
+    get_scope_test ~editor:Editor.Run_with desugared_prg "<abstract>" scope_name
       ~tested_module:(Some (ModuleName.fresh ("abstract", Pos.void)))
   in
   let input_expr =
@@ -1036,7 +1038,7 @@ let list_scopes include_dirs options =
           else
             try
               Some
-                (get_scope_def ~editor:Fillable.Test_editor prg sc
+                (get_scope_def ~editor:Editor.Test_editor prg sc
                    ~tested_module:module_name)
             with _ -> None))
       modul.module_scopes

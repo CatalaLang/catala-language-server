@@ -57,14 +57,14 @@ let () =
   Driver.Plugin.register_attribute ~plugin:"testcase" ~path:["testui"]
     ~contexts:(function
       | Desugared.Name_resolution.ScopeDecl -> true | _ -> false)
-    (fun ~pos:_ _ -> Some Projects.TestUI);
+    (fun ~pos:_ _ -> Some Editor.TestUi);
   (Driver.Plugin.register_attribute ~plugin:"testcase"
      ~path:["test_description"] ~contexts:(function
      | Desugared.Name_resolution.ScopeDecl -> true
      | _ -> false)
   @@ fun ~pos:_ value ->
   match value with
-  | Shared_ast.String (s, _pos) -> Some (Projects.TestDescription s)
+  | Shared_ast.String (s, _pos) -> Some (Editor.TestDescription s)
   | _ -> failwith "unexpected test description");
   (Driver.Plugin.register_attribute ~plugin:"testcase" ~path:["test_title"]
      ~contexts:(function
@@ -72,7 +72,7 @@ let () =
      | _ -> false)
   @@ fun ~pos:_ value ->
   match value with
-  | Shared_ast.String (s, _pos) -> Some (Projects.TestTitle s)
+  | Shared_ast.String (s, _pos) -> Some (Editor.TestTitle s)
   | _ -> failwith "unexpected test title");
   Driver.Plugin.register_attribute ~plugin:"testcase" ~path:["array_item_label"]
     ~contexts:(function
@@ -80,7 +80,7 @@ let () =
     | _ -> false)
   @@ fun ~pos:_ value ->
   match value with
-  | Shared_ast.String (_s, _pos) -> None
+  | Shared_ast.String (s, _pos) -> Some (Editor.ArrayItemLabel s)
   | _ -> failwith "unexpected array item label"
 
 let run () =
