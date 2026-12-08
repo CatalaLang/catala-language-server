@@ -21,29 +21,11 @@ type Pos.attr += TestDescription of string
 type Pos.attr += TestTitle of string
 type Pos.attr += ArrayItemLabel of string
 
-let rec holds_function decl_ctx (ty : typ) =
-  let holds = holds_function decl_ctx in
-  match Mark.remove ty with
-  | TArrow _ -> true
-  | TTuple l -> List.exists holds l
-  | TStruct n ->
-    StructField.Map.exists
-      (fun _ t -> holds t)
-      (StructName.Map.find n decl_ctx.ctx_structs)
-  | TEnum n ->
-    EnumConstructor.Map.exists
-      (fun _ t -> holds t)
-      (EnumName.Map.find n decl_ctx.ctx_enums)
-  | TOption t | TArray t | TDefault t -> holds t
-  | _ -> false
-
 let scope_to_call decl_ctx name =
-  if not (holds_function decl_ctx (TStruct name, Pos.void)) then None
-  else
-    ScopeName.Map.fold
-      (fun scope info acc ->
-        if StructName.equal info.out_struct_name name then Some scope else acc)
-      decl_ctx.ctx_scopes None
+  ScopeName.Map.fold
+    (fun scope info acc ->
+      if StructName.equal info.out_struct_name name then Some scope else acc)
+    decl_ctx.ctx_scopes None
 
 type t = Test_editor | Run_with
 
