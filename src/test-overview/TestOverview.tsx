@@ -164,13 +164,13 @@ export default function TestOverview({
                     defaultMessage: 'Recharger la liste des tests',
                   }
             )}
+            onClick={(event) => {
+              event.preventDefault();
+              refresh();
+            }}
           >
             <span
               className={`refresh codicon ${reload ? 'codicon-loading codicon-modifier-spin' : 'codicon-refresh'}`}
-              onClick={(event) => {
-                event.preventDefault();
-                refresh();
-              }}
             />
           </div>
         </div>
