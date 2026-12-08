@@ -26,6 +26,7 @@
   "testEditor.description": "Description",
   "testEditor.title": "Titre",
   "testEditor.titlePlaceholder": "Titre du test...",
+  "testEditor.titleIsScopeName": "Le titre du test et le nom du champ d'application testé sont identiques : il est conseillé de renommer ce test",
   "testEditor.descriptionPlaceholder": "Entrez une description du test...",
   "testEditor.passed": "Le test a réussi",
   "testEditor.failed": "Le test a échoué",

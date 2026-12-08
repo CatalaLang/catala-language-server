@@ -57,7 +57,7 @@ let get_scope_test
     List.map (fun (v, typ) -> v, { O.typ; value = None }) tested_scope.outputs
   in
   let description = "" in
-  let title = tested_scope.name in
+  let title = "" in
   {
     O.testing_scope;
     tested_scope;

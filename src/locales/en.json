@@ -17,6 +17,7 @@
   "testEditor.description": "Description",
   "testEditor.title": "Title",
   "testEditor.titlePlaceholder": "Test title...",
+  "testEditor.titleIsScopeName": "The test title and the name of the tested scope are identical: renaming this test is recommended",
   "testEditor.descriptionPlaceholder": "Enter test description...",
   "testEditor.runTest": "Run test",
   "testEditor.ready": "All fields set",
