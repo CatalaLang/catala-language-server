@@ -1,0 +1,12 @@
+> Using Rates
+
+```catala
+#[test]
+#[testcase.testui]
+declaration scope Override_rate:
+  output uses scope Rates.UsesRated
+
+scope Override_rate:
+  definition uses.r equals output of Rates.Rated with { -- x: 3 -- rate: Rates.double }
+  assertion (uses.z = 6)
+```

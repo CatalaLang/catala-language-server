@@ -160,8 +160,11 @@ echo "$written" | grep -q -- '-- x: impossible' \
 # a literal where the test editor now writes a call (Plain takes nothing) does
 # not fit: read refuses, the recovery view gets the rest
 out=$(cd "$ref_scratch" && catala testcase read test_plain_results.catala_en 2>&1)
-echo "$out" | grep -q 'in.p: expected output of Calls.Plain, got Calls.Plain' \
+echo "$out" | grep -qF 'in.p: expected a call to Calls.Plain (`output of Calls.Plain with { ... }`), found a literal of its results; write it as a call' \
     || { echo "FAIL: a literal of callable results should not fit: $out"; exit 1; }
+# a call may override a function context variable (with a named function, as
+# Catala has no lambda), which the editor cannot show: read refuses at the value
+refuses read test_rate_override.catala_en 'not a literal: Rates.double'
 # drift: an input added to a called scope is a new field of the call
 sed -i 's/  input x content integer/  input x content integer\n  input x2 content integer/' "$ref_scratch/calls.catala_en"
 ( cd "$ref_scratch" && clerk start >/dev/null 2>&1 )

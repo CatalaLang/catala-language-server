@@ -562,6 +562,13 @@ let rec value_fits (t : O.typ) (v : O.runtime_value) : (unit, string) Result.t =
       | None -> Ok ()
       | Some (n, _) ->
         Error (Printf.sprintf ".%s: not a field of %s" n d.O.struct_name)))
+  | O.TScopeCall d, O.Struct (rd, _)
+    when same_type_name ~recovered:rd.O.struct_name ~live:d.O.scope_name ->
+    Error
+      (Printf.sprintf
+         ": expected a call to %s (`output of %s with { ... }`), found a \
+          literal of its results; write it as a call"
+         d.O.scope_name d.O.scope_name)
   | O.TScopeCall d, O.ScopeCall (rd, _)
     when not (same_type_name ~recovered:rd.O.scope_name ~live:d.O.scope_name) ->
     mismatch (typ_name t) (value_name v.O.value)
