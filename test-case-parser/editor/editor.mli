@@ -67,34 +67,43 @@ val representation :
   scope_inputs:(ScopeName.t -> input list option) ->
   StructName.t ->
   (representation, refusal) result
-(** How a value of this struct is given. Only a scope's results have a choice;
-    any other struct is a [Literal].
+(** How a value of this struct is given in [use]. A struct that is no scope's
+    results is a [Literal].
 
-    A literal of a scope's results is possible when they hold no function,
-    however deep; a call, when the test editor can enter every input of the
-    scope ([scope_inputs]: [None] if unknown) but its context variables: one it
-    cannot enter is left out of the call, and keeps its default; and when the
-    scope's inputs or results do not lead back to it. Hence:
-    - an input, in the test editor: a call if possible, else a literal if
-      possible, else refused;
-    - an input, in "run with": a literal if possible, else refused;
-    - an expected value of an output ([Assertion]), in either editor: the same;
-    - a struct that is no scope's results: a literal.
+    How a test gives a value of type S, S being a scope: the value is S's
+    results (its outputs). There are two ways to write one.
+    - A literal, [S { -- y: 2 }], writes the outputs themselves. It is
+      impossible when they hold a function, however deep (an output declared
+      [depends on], or a struct, list or option holding one): a test cannot
+      write a function.
+    - A call, [output of S with { -- x: 1 }], writes S's inputs and lets Catala
+      compute the outputs. It is impossible when an input cannot be entered, for
+      the same reasons applied recursively (an input whose type is itself a
+      scope follows this same rule; [scope_inputs] gives the inputs, [None] if
+      unknown). A context variable is the exception: the call can leave it out,
+      and S uses its default. A call that would contain itself (S taking,
+      through other scopes, its own results) is refused, or it would never end.
 
-    With
+    So the two forms fail for independent reasons: the literal because of S's
+    outputs, the call because of its inputs. Then:
+    - the test editor writes Catala, so it can do both. It prefers the call,
+      which is how tests are written by hand and asks for fewer values, and
+      falls back on the literal;
+    - "run with" passes JSON, which can hold values but not a call: only the
+      literal;
+    - an expected value (an assertion on an output of the tested scope) is
+      compared with what the test computes, so it is given as values: only the
+      literal.
+
     {v
     declaration scope S:
       input x content integer
       output y content integer
-    declaration scope T:
-      input s content S
-      output z content integer
     v}
-    the test editor gives [s] as [output of S with { -- x: 1 }], "run with" as
-    S's results, [y] given; if S declared
-    [output y content integer depends on n content integer], only the test
-    editor could give it; if [x] were a function too, neither. A function
-    context variable of S changes none of this: the call leaves it out. *)
+    gives [output of S with { -- x: 1 }] in the test editor and [S { -- y: 2 }]
+    in "run with". Declare
+    [output y content integer depends on n content integer] and only the test
+    editor can give it; make [x] a function too, and no editor can. *)
 
 val can_represent :
   t ->
