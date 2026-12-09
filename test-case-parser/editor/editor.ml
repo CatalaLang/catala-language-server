@@ -214,6 +214,9 @@ let offered_inputs editor decl_ctx ~scope_inputs =
       || editor = Run_with
       || Result.is_ok (can_represent editor decl_ctx ~scope_inputs i.typ))
 
+let offered_outputs decl_ctx =
+  List.filter (fun (_, ty) -> Result.is_ok (can_assert decl_ctx ty))
+
 module I = Desugared.Ast
 
 let all_scopes (prg : I.program) =
@@ -227,45 +230,28 @@ let all_scopes (prg : I.program) =
 
 (* Desugared, not Scopelang: Scopelang wraps a context variable's type in a
    default, the user enters the declared type. *)
-let io_vars (scope : I.scope) =
+let inputs (scope : I.scope) =
   I.ScopeDef.Map.fold
     (fun ((v, _), kind) (sdef : I.scope_def) acc ->
       match kind with
       | I.ScopeDef.SubScopeInput _ -> acc
-      | I.ScopeDef.Var _ ->
-        let input = Mark.remove sdef.scope_def_io.io_input in
-        let is_output = Mark.remove sdef.scope_def_io.io_output in
-        if input <> NoInput || is_output then
-          (ScopeVar.to_string v, sdef.scope_def_typ, input, is_output) :: acc
-        else acc)
+      | I.ScopeDef.Var _ -> (
+        let name = ScopeVar.to_string v and typ = sdef.scope_def_typ in
+        match Mark.remove sdef.scope_def_io.io_input with
+        | Catala_runtime.NoInput -> acc
+        | OnlyInput -> { name; typ; is_context = false } :: acc
+        | Reentrant -> { name; typ; is_context = true } :: acc))
     scope.scope_defs []
   |> List.rev
-
-let inputs scope =
-  List.filter_map
-    (fun (name, typ, input, _) ->
-      match input with
-      | Catala_runtime.NoInput -> None
-      | OnlyInput -> Some { name; typ; is_context = false }
-      | Reentrant -> Some { name; typ; is_context = true })
-    (io_vars scope)
 
 let find_inputs scopes s = Option.map inputs (ScopeName.Map.find_opt s scopes)
 
 let can_test editor (prg : I.program) (scope : I.scope) =
   let decl_ctx = prg.program_ctx in
   let scope_inputs = find_inputs (all_scopes prg) in
-  let ( let* ) = Result.bind in
-  let in_variable var =
-    Result.map_error (fun because -> In_variable { var; because })
-  in
-  let* () =
-    first
-      (fun i ->
-        in_variable i.name (can_represent editor decl_ctx ~scope_inputs i.typ))
-      (offered_inputs editor decl_ctx ~scope_inputs (inputs scope))
-  in
   first
-    (fun (var, ty, _, is_output) ->
-      if is_output then in_variable var (can_assert decl_ctx ty) else Ok ())
-    (io_vars scope)
+    (fun i ->
+      Result.map_error
+        (fun because -> In_variable { var = i.name; because })
+        (can_represent editor decl_ctx ~scope_inputs i.typ))
+    (offered_inputs editor decl_ctx ~scope_inputs (inputs scope))

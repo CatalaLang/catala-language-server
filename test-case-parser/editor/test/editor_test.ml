@@ -111,6 +111,17 @@ let takes_gives_its_taker =
     ~inputs:["s", results_of "Gives_its_taker"]
     ~results:["y", int]
 
+let asserts_fn_in_outputs =
+  case "Asserts_fn_in_outputs"
+    ~inputs:["x", int]
+    ~results:
+      [
+        "r", results_of "Fn_in_outputs";
+        "g", fn;
+        "y", int;
+        "s", results_of "Fn_nowhere";
+      ]
+
 let cases =
   [
     fn_nowhere;
@@ -125,6 +136,7 @@ let cases =
     takes_itself_fn_in_outputs;
     gives_its_taker;
     takes_gives_its_taker;
+    asserts_fn_in_outputs;
   ]
 
 let decl_ctx =
@@ -275,4 +287,17 @@ let () =
       | l ->
         Tezt.Test.fail "Fn_in_context's call offers [%s], expected [x]"
           (String.concat "; " (List.map (fun (i : Editor.input) -> i.name) l)));
+  Tezt.Test.register ~__FILE__
+    ~title:"an output it cannot expect is left without assertion"
+    ~tags:["unit"; "editor"] (fun () ->
+      let offered =
+        Editor.offered_outputs decl_ctx
+          (StructField.Map.bindings (snd asserts_fn_in_outputs.results))
+        |> List.map (fun (f, _) -> StructField.to_string f)
+        |> List.sort String.compare
+      in
+      if offered = ["s"; "y"] then Lwt.return_unit
+      else
+        Tezt.Test.fail "Asserts_fn_in_outputs offers [%s], expected [s; y]"
+          (String.concat "; " offered));
   Tezt.Test.run ()

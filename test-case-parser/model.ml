@@ -432,10 +432,12 @@ let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
          ~scope_inputs:(Editor.find_inputs ctx.scopes)
          (Editor.inputs scope))
   in
-  StructField.Map.fold
-    (fun _ ty acc -> process_typ { ctx with use = Assertion } acc ty)
-    (StructName.Map.find outputs decl_ctx.ctx_structs)
+  List.fold_left
+    (fun acc (_, ty) -> process_typ { ctx with use = Assertion } acc ty)
     acc
+    (Editor.offered_outputs decl_ctx
+       (StructField.Map.bindings
+          (StructName.Map.find outputs decl_ctx.ctx_structs)))
   |> ModuleName.Set.elements
   |> List.map ModuleName.to_string
 
@@ -452,7 +454,12 @@ let get_scope_def
   | Error why -> raise (Unsupported (Editor.refusal_to_string why))
   | Ok () -> ());
   let outputs =
-    (get_struct lang { ctx with use = Assertion } info.out_struct_name).fields
+    let ctx = { ctx with use = Assertion } in
+    Editor.offered_outputs ctx.decl_ctx
+      (StructField.Map.bindings
+         (StructName.Map.find info.out_struct_name ctx.decl_ctx.ctx_structs))
+    |> List.map (fun (field, typ) ->
+        StructField.to_string field, get_typ lang ctx typ)
   in
   {
     O.name = ScopeName.base sc.scope_uid;

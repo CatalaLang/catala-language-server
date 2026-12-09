@@ -99,6 +99,7 @@ let () =
       check "the test editor" got
         [
           "Gives_none";
+          "Gives_out_fn";
           "Plain";
           "T_ctx_fn";
           "T_in_fn";
@@ -108,10 +109,17 @@ let () =
         ];
       let+ got = listed_scopes `RunWith in
       check "run with" got
-        ["Gives_none"; "Plain"; "T_ctx_fn"; "T_in_fn"; "T_none"]);
+        ["Gives_none"; "Gives_out_fn"; "Plain"; "T_ctx_fn"; "T_in_fn"; "T_none"]);
   Tezt.Test.register ~__FILE__ ~title:"lenses: what \"run with\" can fill"
     ~tags:["unit"; "lenses"] (fun () ->
       Lwt.return
         (check "the run-with lens" (run_with_lenses ())
-           ["Gives_none"; "Plain"; "T_ctx_fn"; "T_in_fn"; "T_none"]));
+           [
+             "Gives_none";
+             "Gives_out_fn";
+             "Plain";
+             "T_ctx_fn";
+             "T_in_fn";
+             "T_none";
+           ]));
   Tezt.Test.run ()

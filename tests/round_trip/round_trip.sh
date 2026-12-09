@@ -148,9 +148,10 @@ refuses partial-read test_lists.catala_en 'mixing'
 written=$(cd "$ref_scratch" && catala testcase read test_calls.catala_en | catala testcase write -l en)
 echo "$written" | grep -q -- '-- k: 2' \
     || { echo "FAIL: a call's context variable was not written back: $written"; exit 1; }
+# an output whose results hold a function is left without assertion
 out=$(cd "$ref_scratch" && catala testcase generate calls.catala_en --scope Gives 2>&1)
-echo "$out" | grep -q "s: Sub's results hold a function, which an expected value can't write" \
-    || { echo "FAIL: a scope-typed output should be refused: $out"; exit 1; }
+echo "$out" | grep -q '"outputs":{}' \
+    || { echo "FAIL: Gives's output s should be left without assertion: $out"; exit 1; }
 # a plain input missing from a call reads as unset (Catala rejects it only at dcalc)
 sed 's/{ -- x: 1 -- k: 2 }/{ -- k: 2 }/' "$ref_scratch/test_calls.catala_en" > "$ref_scratch/test_call_missing.catala_en"
 written=$(cd "$ref_scratch" && catala testcase read test_call_missing.catala_en | catala testcase write -l en)
@@ -201,11 +202,11 @@ rm -rf "$ref_scratch"
 
 # ── a scope's results: a call, a literal, or refused ────────────────────────
 # Editor.representation as each editor sees it, in forms.catala_en: T_x takes
-# the results of S_x, Gives_x gives them.
+# the results of S_x, Gives_x gives them; an output it cannot expect is absent.
 form() { # editor scope
     catala testcase generate forms.catala_en --scope "$2" --editor "$1" 2>/dev/null \
     | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const s=(Array.isArray(d)?d[0]:d).tested_scope;
-        const t=s.inputs.s?s.inputs.s.typ:s.outputs.s;console.log(t[0]==="TScopeCall"?"call":"literal")' 2>/dev/null \
+        const t=s.inputs.s?s.inputs.s.typ:s.outputs.s;console.log(!t?"absent":t[0]==="TScopeCall"?"call":"literal")' 2>/dev/null \
     || echo refused
 }
 while read -r editor scope expected; do
@@ -224,8 +225,8 @@ test     T_ctx_fn     call
 run-with T_ctx_fn     literal
 test     Gives_none   literal
 run-with Gives_none   literal
-test     Gives_out_fn refused
-run-with Gives_out_fn refused
+test     Gives_out_fn absent
+run-with Gives_out_fn absent
 TABLE
 # the call leaves out the context variable it cannot give
 catala testcase generate forms.catala_en --scope T_ctx_fn --default-values \
@@ -243,6 +244,28 @@ clerk typecheck written_ctx_fn.catala_en || exit 1
 catala testcase generate forms.catala_en --scope S_ctx_fn --editor run-with 2>&1 \
     | grep -q 'rate: function type' \
     || { echo "FAIL: \"run with\" should refuse S_ctx_fn"; exit 1; }
+# outputs holding a function (s, g) are left without assertion; the scope
+# stays testable, and a run shows only y
+for scope in Gives_out_fn Gives_out_fn_and_y; do
+    catala testcase generate forms.catala_en --scope $scope --default-values \
+        | catala testcase write -l en > written_$scope.catala_en \
+        || { echo "FAIL: $scope should be testable"; exit 1; }
+    clerk typecheck written_$scope.catala_en || exit 1
+done
+run_outputs() { # the outputs a run shows, as name=integer
+    node -e 'const o=JSON.parse(require("fs").readFileSync(0,"utf8")).test.test_outputs;
+        console.log(Object.entries(o).map(([k,v])=>k+"="+v.value.value.value[1]).join(" "))'
+}
+got=$(catala testcase run --scope Fn_outputs reference_fn_outputs.catala_en | run_outputs)
+[ "$got" = "y=3" ] || { echo "FAIL: the run of Fn_outputs shows '$got', expected y=3"; exit 1; }
+got=$(catala testcase generate forms.catala_en --scope Gives_out_fn_and_y \
+        --editor run-with --default-values \
+    | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"))[0];
+        process.stdout.write(JSON.stringify(d.test_inputs))' \
+    | catala testcase run --scope Gives_out_fn_and_y forms.catala_en --input=- \
+    | run_outputs)
+[ "$got" = "y=0" ] \
+    || { echo "FAIL: \"run with\" Gives_out_fn_and_y shows '$got', expected y=0"; exit 1; }
 catala testcase generate formes_fr.catala_fr --scope T_aucune --default-values \
     | catala testcase write -l fr | tr -s ' \n' ' ' \
     | grep -q -- 'résultat de Formes_fr.S_aucune avec { -- x: 0 }' \

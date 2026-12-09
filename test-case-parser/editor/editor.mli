@@ -55,7 +55,7 @@ type refusal =
       (** In the test editor: no literal of the scope's results, and no call
           since it would contain itself. *)
   | In_variable of { var : string; because : refusal }
-      (** [can_test]: the tested scope's [var] cannot be given or expected. *)
+      (** [can_test]: the tested scope's input [var] cannot be given. *)
 
 val refusal_to_string : refusal -> string
 
@@ -93,7 +93,7 @@ val representation :
       literal;
     - an expected value (an assertion on an output of the tested scope) is
       compared with what the test computes, so it is given as values: only the
-      literal.
+      literal. Without one, that output is left without assertion.
 
     {v
     declaration scope S:
@@ -103,7 +103,8 @@ val representation :
     gives [output of S with { -- x: 1 }] in the test editor and [S { -- y: 2 }]
     in "run with". Declare
     [output y content integer depends on n content integer] and only the test
-    editor can give it; make [x] a function too, and no editor can. *)
+    editor can give it, and an output of type S is left without assertion; make
+    [x] a function too, and no editor can. *)
 
 val can_represent :
   t ->
@@ -129,6 +130,11 @@ val offered_inputs :
     in the test editor, all but the context variables it cannot give, which keep
     their default; in "run with", all. *)
 
+val offered_outputs :
+  decl_ctx -> (StructField.t * typ) list -> (StructField.t * typ) list
+(** The outputs of the tested scope offered for assertion: those [can_assert]
+    accepts. The others are left without assertion; the scope stays testable. *)
+
 val inputs : Desugared.Ast.scope -> input list
 (** What a scope takes, context variables included. *)
 
@@ -138,5 +144,6 @@ val find_inputs :
 
 val can_test :
   t -> Desugared.Ast.program -> Desugared.Ast.scope -> (unit, refusal) result
-(** Can the editor give every input of the scope it offers and expect every
-    output? If not, an [In_variable] naming the variable. *)
+(** Can the editor give every input of the scope it offers? If not, an
+    [In_variable] naming the variable. Outputs never refuse a scope: see
+    [offered_outputs]. *)

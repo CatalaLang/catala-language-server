@@ -53,6 +53,12 @@ declaration scope Gives_none:
 declaration scope Gives_out_fn:
   input x content integer
   output s content S_out_fn
+
+declaration scope Gives_out_fn_and_y:
+  input x content integer
+  output s content S_out_fn
+  output g content integer depends on n content integer
+  output y content integer
 ```
 
 ```catala
@@ -98,4 +104,9 @@ scope Gives_none:
 
 scope Gives_out_fn:
   definition s equals output of S_out_fn with { -- x: x }
+
+scope Gives_out_fn_and_y:
+  definition s equals output of S_out_fn with { -- x: x }
+  definition g of n equals n + x
+  definition y equals x
 ```

@@ -728,6 +728,19 @@ let interpret_program dcalc_prg scope_name build_term_to_interp =
   Message.report_delayed_errors_if_any ();
   results, !failed_asserts
 
+(* The run's results offered for assertion. Filtered before [delcustom], which
+   fails on a function's value. *)
+let offered_results desugared_prg out_struct fields =
+  let offered =
+    Editor.offered_outputs desugared_prg.I.program_ctx
+      (StructField.Map.bindings out_struct)
+    |> StructField.Map.of_list
+  in
+  StructField.Map.bindings fields
+  |> List.filter_map (fun (f, e) ->
+      if StructField.Map.mem f offered then Some (f, Interpreter.delcustom e)
+      else None)
+
 (* A run's results, as the test's outputs typed by the output struct. *)
 let test_outputs_of desugared_prg out_struct actual_results =
   let lang = desugared_prg.I.program_lang
@@ -847,9 +860,10 @@ let run_with_inputs
       =
     match result_struct with
     | EStruct { fields; name }, _ ->
-      let b = StructField.Map.bindings fields in
-      ( List.map (fun (f, e) -> f, Interpreter.delcustom e) b,
-        StructName.Map.find name dcalc_prg.decl_ctx.ctx_structs )
+      let out_struct =
+        StructName.Map.find name dcalc_prg.decl_ctx.ctx_structs
+      in
+      offered_results desugared_prg out_struct fields, out_struct
     | _ -> assert false
   in
   let test_outputs = test_outputs_of desugared_prg out_struct actual_results in
@@ -879,9 +893,10 @@ let run_test include_dirs options testing_scope =
     | EStruct { fields; _ }, _ -> (
       match StructField.Map.choose fields with
       | _, (EStruct { fields; name }, _) ->
-        let b = StructField.Map.bindings fields in
-        ( List.map (fun (f, e) -> f, Interpreter.delcustom e) b,
-          StructName.Map.find name dcalc_prg.decl_ctx.ctx_structs )
+        let out_struct =
+          StructName.Map.find name dcalc_prg.decl_ctx.ctx_structs
+        in
+        offered_results desugared_prg out_struct fields, out_struct
       | _ -> assert false)
     | _ -> assert false
   in
