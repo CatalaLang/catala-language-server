@@ -57,7 +57,12 @@ describe('AssertionValueEditor - Enum accept button', () => {
     });
 
     const currentPath: PathSegment[] = [];
-    const diffs: Diff[] = [{ path: currentPath, expected, actual } as Diff];
+    const diffs: Diff[] = [
+      {
+        path: currentPath,
+        change: { kind: 'Changed', value: { expected, actual } },
+      },
+    ];
     const testIO: TestIo = { typ: enumTyp, value: { value: expected } };
 
     const onDiffResolved = vi.fn();

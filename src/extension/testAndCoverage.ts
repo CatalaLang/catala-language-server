@@ -12,6 +12,7 @@ import {
 import { runTestScope } from '../test-case-editor/testCaseCompilerInterop';
 import type {
   Diff,
+  DiffChange,
   RuntimeValue,
   SourcePosition,
   TestOutputs,
@@ -333,13 +334,23 @@ function formatDiffs(diffs: Diff[]): string {
         return `[${rv.value.value.map(pp).join(', ')}]`;
     }
   };
+  const sides = (c: DiffChange): [RuntimeValue?, RuntimeValue?] => {
+    switch (c.kind) {
+      case 'Changed':
+        return [c.value.expected, c.value.actual];
+      case 'ExpectedOnly':
+        return [c.value, undefined];
+      case 'ActualOnly':
+        return [undefined, c.value];
+    }
+  };
   return diffs
-    .map(
-      (d) =>
-        `Diff at ${d.path.map(seg).join('')}:\n  expected: ${pp(
-          d.expected
-        )}\n  actual:   ${pp(d.actual)}`
-    )
+    .map((d) => {
+      const [expected, actual] = sides(d.change);
+      return `Diff at ${d.path.map(seg).join('')}:\n  expected: ${pp(
+        expected
+      )}\n  actual:   ${pp(actual)}`;
+    })
     .join('\n\n');
 }
 

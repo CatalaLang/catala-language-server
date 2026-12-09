@@ -40,10 +40,6 @@ export function boolVal(b: boolean): TestValue {
   return rv({ kind: 'Bool', value: b });
 }
 
-export function emptyRV(): undefined {
-  return undefined;
-}
-
 export function arrayVal(items: TestValue[]): TestValue {
   return rv({ kind: 'Array', value: items });
 }

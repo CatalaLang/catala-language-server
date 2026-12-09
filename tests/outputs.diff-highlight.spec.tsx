@@ -48,8 +48,13 @@ describe('TestOutputsEditor diff highlighting (struct field)', () => {
           seg('StructField', outputName),
           seg('StructField', 'surface_hectares'),
         ],
-        expected: { value: { kind: 'Decimal', value: 15.12 }, attrs: [] },
-        actual: { value: { kind: 'Decimal', value: 15.1 }, attrs: [] },
+        change: {
+          kind: 'Changed',
+          value: {
+            expected: { value: { kind: 'Decimal', value: 15.12 }, attrs: [] },
+            actual: { value: { kind: 'Decimal', value: 15.1 }, attrs: [] },
+          },
+        },
       },
     ];
 

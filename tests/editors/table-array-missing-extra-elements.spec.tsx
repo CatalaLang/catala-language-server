@@ -25,7 +25,6 @@ import {
   rv,
   rvWithUid,
   intVal,
-  emptyRV,
   arrayValueDef,
   structVal,
 } from './test-helpers';
@@ -107,8 +106,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 2 }],
-          expected: emptyRV(), // Not expected
-          actual: extraItem, // But exists in actual
+          change: { kind: 'ActualOnly', value: extraItem },
         },
       ];
 
@@ -164,13 +162,11 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 1 }],
-          expected: emptyRV(),
-          actual: extraItem1,
+          change: { kind: 'ActualOnly', value: extraItem1 },
         },
         {
           path: [{ kind: 'ListIndex', value: 2 }],
-          expected: emptyRV(),
-          actual: extraItem2,
+          change: { kind: 'ActualOnly', value: extraItem2 },
         },
       ];
 
@@ -198,8 +194,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 0 }],
-          expected: emptyRV(),
-          actual: extraItem,
+          change: { kind: 'ActualOnly', value: extraItem },
         },
       ];
 
@@ -241,8 +236,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 2 }], // index 2, array length 2 -> appendable
-          expected: emptyRV(),
-          actual: extraItem,
+          change: { kind: 'ActualOnly', value: extraItem },
         },
       ];
 
@@ -287,8 +281,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 3 }], // index 3, but array length is 2
-          expected: emptyRV(),
-          actual: extraItemInMiddle,
+          change: { kind: 'ActualOnly', value: extraItemInMiddle },
         },
       ];
 
@@ -327,8 +320,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 1 }],
-          expected: itemToRemove, // Expected to exist
-          actual: emptyRV(), // But doesn't in actual
+          change: { kind: 'ExpectedOnly', value: itemToRemove },
         },
       ];
 
@@ -369,8 +361,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 1 }], // Last index (length - 1)
-          expected: itemToRemove,
-          actual: emptyRV(),
+          change: { kind: 'ExpectedOnly', value: itemToRemove },
         },
       ];
 
@@ -412,8 +403,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 1 }], // Middle index, not removable
-          expected: middleItem,
-          actual: emptyRV(),
+          change: { kind: 'ExpectedOnly', value: middleItem },
         },
       ];
 
@@ -440,8 +430,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 0 }],
-          expected: item1,
-          actual: emptyRV(),
+          change: { kind: 'ExpectedOnly', value: item1 },
         },
       ];
 
@@ -497,13 +486,11 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 1 }],
-          expected: item2,
-          actual: emptyRV(), // Expected-only
+          change: { kind: 'ExpectedOnly', value: item2 },
         },
         {
           path: [{ kind: 'ListIndex', value: 2 }],
-          expected: emptyRV(),
-          actual: extraItem, // Actual-only (phantom)
+          change: { kind: 'ActualOnly', value: extraItem },
         },
       ];
 
@@ -538,8 +525,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 0 }],
-          expected: emptyRV(),
-          actual: extraItem,
+          change: { kind: 'ActualOnly', value: extraItem },
         },
       ];
 
@@ -585,8 +571,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 0 }], // Only item, so removable
-          expected: itemToRemove,
-          actual: emptyRV(),
+          change: { kind: 'ExpectedOnly', value: itemToRemove },
         },
       ];
 
@@ -633,8 +618,7 @@ describe('TableArrayEditor - Missing and Extra Elements in Diff View', () => {
       const diffs: Diff[] = [
         {
           path: [{ kind: 'ListIndex', value: 0 }],
-          expected: emptyRV(),
-          actual: extraItem,
+          change: { kind: 'ActualOnly', value: extraItem },
         },
       ];
 

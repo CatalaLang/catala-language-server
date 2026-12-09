@@ -189,9 +189,18 @@ type path_segment = [
 
 type diff = {
   path: path_segment list;
-  (* Absent: a list row only the other side has. *)
-  ?expected: runtime_value option;
-  ?actual: runtime_value option;
+  change: diff_change;
+}
+
+type diff_change = [
+  | Changed of value_change
+  | ExpectedOnly of runtime_value
+  | ActualOnly of runtime_value
+]
+
+type value_change = {
+  expected: runtime_value;
+  actual: runtime_value;
 }
 
 (* Message exchange within extension (shell <-> webview) *)

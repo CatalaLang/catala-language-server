@@ -4,7 +4,9 @@ import type {
   EnumDeclaration,
   TestIo,
   Diff,
+  DiffChange,
   PathSegment,
+  RuntimeValue,
 } from '../generated/catala_types';
 import ValueEditor from '../editors/ValueEditors';
 import { renderAtomicValue } from './testCaseUtils';
@@ -31,6 +33,17 @@ type Props = {
   editorHook?: (editor: ReactElement, path: PathSegment[]) => ReactElement;
 };
 
+function actualSide(change: DiffChange): RuntimeValue | undefined {
+  switch (change.kind) {
+    case 'Changed':
+      return change.value.actual;
+    case 'ExpectedOnly':
+      return undefined;
+    case 'ActualOnly':
+      return change.value;
+  }
+}
+
 /**
  * Creates a hook function that highlights editors with diffs
  */
@@ -47,13 +60,17 @@ function createDiffHighlightHook(
     // and actual has a complex payload, let the EnumEditor render an actual
     // preview (read-only) instead of the atomic banner here.
 
+    const change =
+      matchingDiff?.change.kind === 'Changed'
+        ? matchingDiff.change.value
+        : null;
     if (
-      matchingDiff?.actual?.value.kind === 'Enum' &&
-      matchingDiff?.expected?.value.kind === 'Enum'
+      change?.actual.value.kind === 'Enum' &&
+      change.expected.value.kind === 'Enum'
     ) {
-      const [, [, payload]] = matchingDiff.actual.value.value;
+      const [, [, payload]] = change.actual.value.value;
       const actualPayload = payload?.value;
-      const expectedIsSimple = matchingDiff.expected.value.value[1][1] === null;
+      const expectedIsSimple = change.expected.value.value[1][1] === null;
       const actualPayloadIsComplex =
         !!actualPayload && !isAtomicRuntime(actualPayload);
       if (expectedIsSimple && actualPayloadIsComplex) {
@@ -72,7 +89,11 @@ function createDiffHighlightHook(
           {editor}
           <div className="diff-actual">
             <FormattedMessage id="diff.actual" />:{' '}
-            {renderAtomicValue(matchingDiff.actual, formatBool, formatCtor)}
+            {renderAtomicValue(
+              actualSide(matchingDiff.change),
+              formatBool,
+              formatCtor
+            )}
           </div>
         </div>
       );

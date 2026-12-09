@@ -61,8 +61,13 @@ describe('Enum payload highlight with the EnumPayload segment in the diff path',
           seg('EnumPayload', 'VariantA'),
           seg('StructField', 'ratio'),
         ],
-        expected: { value: { kind: 'Decimal', value: 0.26 }, attrs: [] },
-        actual: { value: { kind: 'Decimal', value: 0.25 }, attrs: [] },
+        change: {
+          kind: 'Changed',
+          value: {
+            expected: { value: { kind: 'Decimal', value: 0.26 }, attrs: [] },
+            actual: { value: { kind: 'Decimal', value: 0.25 }, attrs: [] },
+          },
+        },
       },
     ];
 

@@ -63,7 +63,12 @@ describe('a diff is reported exactly once', () => {
     const expected = present(enumValue(innerTyp.value, 'C_A', undefined));
     const actual = present(enumValue(innerTyp.value, 'C_B', undefined));
     const container = renderWithDiffs(
-      [{ path: [seg('StructField', 'code')], expected, actual }],
+      [
+        {
+          path: [seg('StructField', 'code')],
+          change: { kind: 'Changed', value: { expected, actual } },
+        },
+      ],
       expected
     );
     expect(container.querySelectorAll('.diff-actual').length).toBe(1);
@@ -76,8 +81,13 @@ describe('a diff is reported exactly once', () => {
       [
         {
           path: [seg('StructField', 'code'), seg('EnumPayload', 'Present')],
-          expected: enumValue(innerTyp.value, 'C_A', undefined),
-          actual: enumValue(innerTyp.value, 'C_B', undefined),
+          change: {
+            kind: 'Changed',
+            value: {
+              expected: enumValue(innerTyp.value, 'C_A', undefined),
+              actual: enumValue(innerTyp.value, 'C_B', undefined),
+            },
+          },
         },
       ],
       expected

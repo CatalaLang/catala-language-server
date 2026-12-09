@@ -179,8 +179,17 @@ export type PathSegment =
 
 export type Diff = {
   path: PathSegment[];
-  expected?: RuntimeValue;
-  actual?: RuntimeValue;
+  change: DiffChange;
+}
+
+export type DiffChange =
+| { kind: 'Changed'; value: ValueChange }
+| { kind: 'ExpectedOnly'; value: RuntimeValue }
+| { kind: 'ActualOnly'; value: RuntimeValue }
+
+export type ValueChange = {
+  expected: RuntimeValue;
+  actual: RuntimeValue;
 }
 
 export type ParseResults =
@@ -1019,16 +1028,54 @@ export function readPathSegment(x: any, context: any = x): PathSegment {
 export function writeDiff(x: Diff, context: any = x): any {
   return {
     'path': _atd_write_required_field('Diff', 'path', _atd_write_array(writePathSegment), x.path, x),
-    'expected': _atd_write_optional_field(writeRuntimeValue, x.expected, x),
-    'actual': _atd_write_optional_field(writeRuntimeValue, x.actual, x),
+    'change': _atd_write_required_field('Diff', 'change', writeDiffChange, x.change, x),
   };
 }
 
 export function readDiff(x: any, context: any = x): Diff {
   return {
     path: _atd_read_required_field('Diff', 'path', _atd_read_array(readPathSegment), x['path'], x),
-    expected: _atd_read_optional_field(readRuntimeValue, x['expected'], x),
-    actual: _atd_read_optional_field(readRuntimeValue, x['actual'], x),
+    change: _atd_read_required_field('Diff', 'change', readDiffChange, x['change'], x),
+  };
+}
+
+export function writeDiffChange(x: DiffChange, context: any = x): any {
+  switch (x.kind) {
+    case 'Changed':
+      return ['Changed', writeValueChange(x.value, x)]
+    case 'ExpectedOnly':
+      return ['ExpectedOnly', writeRuntimeValue(x.value, x)]
+    case 'ActualOnly':
+      return ['ActualOnly', writeRuntimeValue(x.value, x)]
+  }
+}
+
+export function readDiffChange(x: any, context: any = x): DiffChange {
+  _atd_check_json_tuple(2, x, context)
+  switch (x[0]) {
+    case 'Changed':
+      return { kind: 'Changed', value: readValueChange(x[1], x) }
+    case 'ExpectedOnly':
+      return { kind: 'ExpectedOnly', value: readRuntimeValue(x[1], x) }
+    case 'ActualOnly':
+      return { kind: 'ActualOnly', value: readRuntimeValue(x[1], x) }
+    default:
+      _atd_bad_json('DiffChange', x, context)
+      throw new Error('impossible')
+  }
+}
+
+export function writeValueChange(x: ValueChange, context: any = x): any {
+  return {
+    'expected': _atd_write_required_field('ValueChange', 'expected', writeRuntimeValue, x.expected, x),
+    'actual': _atd_write_required_field('ValueChange', 'actual', writeRuntimeValue, x.actual, x),
+  };
+}
+
+export function readValueChange(x: any, context: any = x): ValueChange {
+  return {
+    expected: _atd_read_required_field('ValueChange', 'expected', readRuntimeValue, x['expected'], x),
+    actual: _atd_read_required_field('ValueChange', 'actual', readRuntimeValue, x['actual'], x),
   };
 }
 

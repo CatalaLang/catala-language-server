@@ -899,13 +899,14 @@ type path =
   | TupIdx of int
   | EnumPayload of string
 
-type diff = {
-  path : path list;
-  expected : (dcalc, typed) gexpr option;
-  actual : (dcalc, typed) gexpr option;
-}
+type 'v change =
+  | Changed of { expected : 'v; actual : 'v }
+  | ExpectedOnly of 'v
+  | ActualOnly of 'v
 
-let pp_diff fmt { path; expected; actual } =
+type diff = { path : path list; change : (dcalc, typed) gexpr change }
+
+let pp_diff fmt { path; change } =
   let open Format in
   let pp_path fmt = function
     | SField sf -> fprintf fmt "<%a>" StructField.format sf
@@ -915,6 +916,12 @@ let pp_diff fmt { path; expected; actual } =
   in
   let pp_side =
     pp_print_option ~none:(fun fmt () -> fprintf fmt "-") (Print.expr ())
+  in
+  let expected, actual =
+    match change with
+    | Changed { expected; actual } -> Some expected, Some actual
+    | ExpectedOnly e -> Some e, None
+    | ActualOnly a -> None, Some a
   in
   fprintf fmt "@[<v 2>Diff on %a:@ expected: %a@ actual: %a@]"
     (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt "→") pp_path)
@@ -926,30 +933,30 @@ let rec compute_diff
     (actual_result : (dcalc, typed) gexpr) : diff list =
   let l, r = Mark.remove expected_result, Mark.remove actual_result in
   (* Infix operator to chain comparisons lexicographically. *)
-  let mk_diff ?path ?expected ?actual () =
+  let mk_diff ?path change =
     {
       path =
         List.rev
           (match path with
           | None -> curr_rev_path
           | Some path -> path :: curr_rev_path);
-      expected;
-      actual;
+      change;
     }
   in
   match l, r with
   | ELit l1, ELit l2 ->
     if Expr.compare_lit l1 l2 = 0 then []
-    else [mk_diff ~expected:expected_result ~actual:actual_result ()]
+    else
+      [mk_diff (Changed { expected = expected_result; actual = actual_result })]
   | EApp _, EApp _ -> assert false
   | EAppOp _, EAppOp _ -> assert false
   | EArray a1, EArray a2 ->
     let rec loop i = function
       | [], [] -> []
       | [], h :: t ->
-        mk_diff ~path:(ListIdx i) ~actual:h () :: loop (succ i) ([], t)
+        mk_diff ~path:(ListIdx i) (ActualOnly h) :: loop (succ i) ([], t)
       | h :: t, [] ->
-        mk_diff ~path:(ListIdx i) ~expected:h () :: loop (succ i) (t, [])
+        mk_diff ~path:(ListIdx i) (ExpectedOnly h) :: loop (succ i) (t, [])
       | h :: t, h' :: t' ->
         compute_diff (ListIdx i :: curr_rev_path) h h' @ loop (succ i) (t, t')
     in
@@ -981,10 +988,12 @@ let rec compute_diff
       compute_diff
         (EnumPayload (EnumConstructor.to_string cons1) :: curr_rev_path)
         e1 e2
-    else [mk_diff ~expected:expected_result ~actual:actual_result ()]
+    else
+      [mk_diff (Changed { expected = expected_result; actual = actual_result })]
   | EPos p1, EPos p2 ->
     if Pos.compare p1 p2 = 0 then []
-    else [mk_diff ~expected:expected_result ~actual:actual_result ()]
+    else
+      [mk_diff (Changed { expected = expected_result; actual = actual_result })]
   | EEmpty, EEmpty -> []
   | EAssert _, EAssert _ -> assert false
   | EFatalError _, EFatalError _ -> assert false
@@ -1012,13 +1021,18 @@ let compute_diff
     expected_results actual_results
   |> List.concat
 
-let proj_diff get_value ({ path; expected; actual } : diff) : O.diff =
+let proj_diff get_value ({ path; change } : diff) : O.diff =
   let proj_path : path -> O.path_segment = function
     | SField sf -> `StructField (StructField.to_string sf)
     | ListIdx i -> `ListIndex i
     | TupIdx i -> `TupleIndex i
     | EnumPayload c -> `EnumPayload c
   in
-  let expected = Option.map get_value expected in
-  let actual = Option.map get_value actual in
-  { O.path = List.map proj_path path; expected; actual }
+  let change : O.diff_change =
+    match change with
+    | Changed { expected; actual } ->
+      `Changed { O.expected = get_value expected; actual = get_value actual }
+    | ExpectedOnly e -> `ExpectedOnly (get_value e)
+    | ActualOnly a -> `ActualOnly (get_value a)
+  in
+  { O.path = List.map proj_path path; change }

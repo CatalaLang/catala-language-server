@@ -10,13 +10,8 @@ import {
   canAcceptAppend,
   canRemoveLast,
   findChildIndexDiff,
-  isActualOnly,
-  isExpectedOnly,
 } from '../src/diff/arrayPresence';
 
-function rvEmpty(): undefined {
-  return undefined;
-}
 function rvInt(n: number): TestValue {
   return { value: { kind: 'Integer', value: n }, attrs: [] };
 }
@@ -31,14 +26,12 @@ describe('array presence helpers', () => {
     const diffs: Diff[] = [
       {
         path: childPath(parent, 0),
-        expected: rvEmpty(),
-        actual: rvInt(10),
-      } as unknown as Diff,
+        change: { kind: 'ActualOnly', value: rvInt(10) },
+      },
       {
         path: childPath(parent, 1),
-        expected: rvEmpty(),
-        actual: rvInt(20),
-      } as unknown as Diff,
+        change: { kind: 'ActualOnly', value: rvInt(20) },
+      },
     ];
     expect(computeActualOnlyIndices(diffs, parent)).toEqual([0, 1]);
   });
@@ -63,28 +56,10 @@ describe('array presence helpers', () => {
   it('finds diff at child index', () => {
     const d: Diff = {
       path: childPath(parent, 3),
-      expected: rvEmpty(),
-      actual: rvInt(1),
-    } as unknown as Diff;
+      change: { kind: 'ActualOnly', value: rvInt(1) },
+    };
     expect(findChildIndexDiff([d], parent, 3)).toBe(d);
     expect(findChildIndexDiff([d], parent, 2)).toBeUndefined();
-  });
-
-  it('actual-only / expected-only guards', () => {
-    const add: Diff = {
-      path: childPath(parent, 0),
-      expected: rvEmpty(),
-      actual: rvInt(1),
-    } as unknown as Diff;
-    const del: Diff = {
-      path: childPath(parent, 0),
-      expected: rvInt(1),
-      actual: rvEmpty(),
-    } as unknown as Diff;
-    expect(isActualOnly(add)).toBe(true);
-    expect(isExpectedOnly(add)).toBe(false);
-    expect(isActualOnly(del)).toBe(false);
-    expect(isExpectedOnly(del)).toBe(true);
   });
 
   it('ignores nested descendant diffs for this parent', () => {
@@ -94,9 +69,8 @@ describe('array presence helpers', () => {
     ];
     const d: Diff = {
       path: nestedPath as unknown as PathSegment[],
-      expected: rvEmpty(),
-      actual: rvInt(1),
-    } as unknown as Diff;
+      change: { kind: 'ActualOnly', value: rvInt(1) },
+    };
     expect(computeActualOnlyIndices([d], parent)).toEqual([]);
   });
 });

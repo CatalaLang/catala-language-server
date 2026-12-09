@@ -1071,20 +1071,20 @@ type EnumEditorProps = {
   onInvalidateDiffs?: (pathPrefix: PathSegment[]) => void;
 };
 
-function needsEnumActualPreview(
-  diff: Diff | undefined
-): diff is Diff & { actual: RuntimeValue } {
-  if (
-    diff?.actual?.value.kind !== 'Enum' ||
-    diff.expected?.value.kind !== 'Enum'
-  )
-    return false;
-  const [, [labelA, payloadA]] = diff.actual.value.value;
-  const [, [labelE]] = diff.expected.value.value;
+/** The run's value when the enum editor previews it beside the expected one. */
+function enumActualPreview(diff: Diff | undefined): RuntimeValue | undefined {
+  if (diff?.change.kind !== 'Changed') return undefined;
+  const { expected, actual } = diff.change.value;
+  if (actual.value.kind !== 'Enum' || expected.value.kind !== 'Enum')
+    return undefined;
+  const [, [labelA, payloadA]] = actual.value.value;
+  const [, [labelE]] = expected.value.value;
   const payloadActualRv = payloadA?.value;
-  return (
-    labelA !== labelE && !!payloadActualRv && !isAtomicRuntime(payloadActualRv)
-  );
+  return labelA !== labelE &&
+    !!payloadActualRv &&
+    !isAtomicRuntime(payloadActualRv)
+    ? actual
+    : undefined;
 }
 
 function EnumEditor(props: EnumEditorProps): ReactElement {
@@ -1113,8 +1113,9 @@ function EnumEditor(props: EnumEditorProps): ReactElement {
   // and the actual payload is non-atomic (complex), render an actual preview
   // (read-only), similar to arrays' phantom view.
   const enumTyp: Typ = { kind: 'TEnum', value: enumDeclaration };
-  const matchingDiff = findMatchingDiff(props.diffs, currentPath);
-  const showEnumActualPreview = needsEnumActualPreview(matchingDiff);
+  const actualPreview = enumActualPreview(
+    findMatchingDiff(props.diffs, currentPath)
+  );
 
   // Note: do not early-return here; we render the expected editor and, when applicable,
   // an "actual preview" block alongside it further below.
@@ -1209,7 +1210,7 @@ function EnumEditor(props: EnumEditorProps): ReactElement {
     </div>
   );
 
-  if (showEnumActualPreview) {
+  if (actualPreview) {
     return (
       <div className="diff-highlight container-diff enum-preview enum-phantom">
         <div className="expected-value">
@@ -1227,7 +1228,7 @@ function EnumEditor(props: EnumEditorProps): ReactElement {
           </div>
           <div className="actual-preview-content phantom-actual-content">
             <ValueEditor
-              testIO={{ typ: enumTyp, value: { value: matchingDiff.actual } }}
+              testIO={{ typ: enumTyp, value: { value: actualPreview } }}
               onValueChange={() => {
                 // read-only preview
               }}
@@ -1242,7 +1243,7 @@ function EnumEditor(props: EnumEditorProps): ReactElement {
             onClick={() => {
               if (editable === false) return;
               onValueChange(
-                createRuntimeValue(matchingDiff.actual.value, runtimeValue)
+                createRuntimeValue(actualPreview.value, runtimeValue)
               );
               props.onDiffResolved?.(currentPath);
             }}
@@ -1301,7 +1302,7 @@ function OptionEditor(props: EnumEditorProps): ReactElement {
   if (
     !enumData ||
     payloadType.kind === 'TOption' ||
-    needsEnumActualPreview(findMatchingDiff(props.diffs, currentPath))
+    enumActualPreview(findMatchingDiff(props.diffs, currentPath))
   ) {
     return <EnumEditor {...props} />;
   }

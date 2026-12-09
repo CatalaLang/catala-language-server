@@ -19,7 +19,7 @@ import { assertUnreachable } from '../shared/util';
 import {
   computeActualOnlyIndices,
   findChildIndexDiff,
-  isActualOnly,
+  actualOnlyRow,
 } from '../diff/arrayPresence';
 
 // ============================================================================
@@ -920,12 +920,14 @@ export function computeSubArrays(
       const phantomIndices = computeActualOnlyIndices(diffs, subArrayPath);
       phantomIndices.forEach((phantomIdx) => {
         // Find the actual-only diff for this index
-        const diff = findChildIndexDiff(diffs, subArrayPath, phantomIdx);
-        if (diff && isActualOnly(diff)) {
+        const row = actualOnlyRow(
+          findChildIndexDiff(diffs, subArrayPath, phantomIdx)
+        );
+        if (row) {
           items.push({
             parentRowIndex,
             itemIndex: phantomIdx,
-            value: diff.actual as TestValue,
+            value: row,
             isPhantom: true,
           });
         }

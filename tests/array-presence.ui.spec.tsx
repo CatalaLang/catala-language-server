@@ -26,9 +26,6 @@ function arrayValueDef(items: TestValue[]): ValueDef {
 function intRV(n: number): TestValue {
   return rv({ kind: 'Integer', value: n });
 }
-function emptyRV(): undefined {
-  return undefined;
-}
 
 describe('ArrayEditor - presence actions and invalidation', () => {
   const elementType: Typ = { kind: 'TInt' };
@@ -42,14 +39,12 @@ describe('ArrayEditor - presence actions and invalidation', () => {
     const diffs: Diff[] = [
       {
         path: [{ kind: 'ListIndex', value: 0 }],
-        expected: emptyRV(),
-        actual: intRV(10),
-      } as unknown as Diff,
+        change: { kind: 'ActualOnly', value: intRV(10) },
+      },
       {
         path: [{ kind: 'ListIndex', value: 1 }],
-        expected: emptyRV(),
-        actual: intRV(20),
-      } as unknown as Diff,
+        change: { kind: 'ActualOnly', value: intRV(20) },
+      },
     ];
 
     const onDiffResolved = vi.fn();
@@ -84,14 +79,12 @@ describe('ArrayEditor - presence actions and invalidation', () => {
     const diffs: Diff[] = [
       {
         path: [{ kind: 'ListIndex', value: 0 }],
-        expected: intRV(1),
-        actual: emptyRV(),
-      } as unknown as Diff,
+        change: { kind: 'ExpectedOnly', value: intRV(1) },
+      },
       {
         path: [{ kind: 'ListIndex', value: 1 }],
-        expected: intRV(2),
-        actual: emptyRV(),
-      } as unknown as Diff,
+        change: { kind: 'ExpectedOnly', value: intRV(2) },
+      },
     ];
 
     const onDiffResolved = vi.fn();

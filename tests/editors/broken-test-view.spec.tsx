@@ -266,8 +266,16 @@ describe('BrokenTestView', () => {
             diffs: [
               {
                 path: [{ kind: 'StructField', value: 'total' }],
-                expected: { value: { kind: 'Money', value: 100 }, attrs: [] },
-                actual: { value: { kind: 'Money', value: 250 }, attrs: [] },
+                change: {
+                  kind: 'Changed',
+                  value: {
+                    expected: {
+                      value: { kind: 'Money', value: 100 },
+                      attrs: [],
+                    },
+                    actual: { value: { kind: 'Money', value: 250 }, attrs: [] },
+                  },
+                },
               },
             ],
           },

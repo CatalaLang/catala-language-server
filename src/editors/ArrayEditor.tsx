@@ -21,6 +21,7 @@ import {
   findChildIndexDiff,
   canAcceptAppend,
   canRemoveLast,
+  actualOnlyRow,
 } from '../diff/arrayPresence';
 import { confirm } from '../messaging/confirm';
 import { TableArrayEditor } from './TableArrayEditor';
@@ -300,6 +301,7 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
               currentPath,
               index
             );
+            const actualOnly = actualOnlyRow(indexDiff);
             // Append-only accept (path-stable)
             const canAccept =
               isPhantom && canAcceptAppend(currentArray.length, index);
@@ -344,10 +346,7 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
                     </div>
                   )}
                   {!isVertical && labelInput}
-                  {isPhantom &&
-                  indexDiff &&
-                  indexDiff.expected === undefined &&
-                  indexDiff.actual !== undefined ? (
+                  {isPhantom && actualOnly ? (
                     <>
                       <div className="empty-value-indicator expected">
                         <FormattedMessage
@@ -380,8 +379,7 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
                                 );
                                 return;
                               }
-                              const elementToInsert =
-                                indexDiff.actual as TestValue;
+                              const elementToInsert: TestValue = actualOnly;
                               const newArray = [...currentArray];
                               newArray.splice(index, 0, elementToInsert);
                               updateParent(newArray);
@@ -400,7 +398,7 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
                           <ValueEditor
                             testIO={{
                               typ: elementType,
-                              value: { value: indexDiff.actual },
+                              value: { value: actualOnly },
                             }}
                             onValueChange={() => {
                               // Non-editable
@@ -415,47 +413,45 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
                     </>
                   ) : (
                     <>
-                      {indexDiff &&
-                        indexDiff.actual === undefined &&
-                        indexDiff.expected !== undefined && (
-                          <>
-                            <div className="empty-value-indicator actual">
+                      {indexDiff?.change.kind === 'ExpectedOnly' && (
+                        <>
+                          <div className="empty-value-indicator actual">
+                            <FormattedMessage
+                              id="diff.emptyActual"
+                              defaultMessage="Empty"
+                            />
+                          </div>
+                          {editable && canRemove && (
+                            <button
+                              className="array-phantom-action array-phantom-remove"
+                              onClick={async () => {
+                                const confirmed =
+                                  await confirm('DeleteArrayElement');
+                                if (!confirmed) return;
+                                const isDeleteLast =
+                                  index === currentArray.length - 1;
+                                if (!isDeleteLast) {
+                                  console.error(
+                                    'Unexpected: non-last removal would be path-unstable'
+                                  );
+                                  return;
+                                }
+                                const newArray = [...currentArray];
+                                newArray.splice(index, 1);
+                                updateParent(newArray);
+                                // delete-last => path-stable
+                                props.onDiffResolved?.(childPath);
+                              }}
+                            >
+                              <span className="codicon codicon-trash"></span>
                               <FormattedMessage
-                                id="diff.emptyActual"
-                                defaultMessage="Empty"
+                                id="diff.removeFromExpected"
+                                defaultMessage="Remove from expected"
                               />
-                            </div>
-                            {editable && canRemove && (
-                              <button
-                                className="array-phantom-action array-phantom-remove"
-                                onClick={async () => {
-                                  const confirmed =
-                                    await confirm('DeleteArrayElement');
-                                  if (!confirmed) return;
-                                  const isDeleteLast =
-                                    index === currentArray.length - 1;
-                                  if (!isDeleteLast) {
-                                    console.error(
-                                      'Unexpected: non-last removal would be path-unstable'
-                                    );
-                                    return;
-                                  }
-                                  const newArray = [...currentArray];
-                                  newArray.splice(index, 1);
-                                  updateParent(newArray);
-                                  // delete-last => path-stable
-                                  props.onDiffResolved?.(childPath);
-                                }}
-                              >
-                                <span className="codicon codicon-trash"></span>
-                                <FormattedMessage
-                                  id="diff.removeFromExpected"
-                                  defaultMessage="Remove from expected"
-                                />
-                              </button>
-                            )}
-                          </>
-                        )}
+                            </button>
+                          )}
+                        </>
+                      )}
                       {!isPhantom && (
                         <ValueEditor
                           testIO={{

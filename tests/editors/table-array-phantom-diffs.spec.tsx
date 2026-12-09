@@ -15,7 +15,6 @@ import {
   rv,
   rvWithUid,
   intVal,
-  emptyRV,
   arrayValueDef,
   structVal,
 } from './test-helpers';
@@ -47,15 +46,17 @@ describe('TableArrayEditor - Phantom diff support', () => {
     const diffs: Diff[] = [
       {
         path: [{ kind: 'ListIndex', value: 0 }],
-        expected: emptyRV(),
-        actual: structVal(
-          personStruct,
-          new Map([
-            ['name', intVal(100)],
-            ['age', intVal(25)],
-          ]),
-          'person-phantom-1'
-        ),
+        change: {
+          kind: 'ActualOnly',
+          value: structVal(
+            personStruct,
+            new Map([
+              ['name', intVal(100)],
+              ['age', intVal(25)],
+            ]),
+            'person-phantom-1'
+          ),
+        },
       },
     ];
 
@@ -102,8 +103,7 @@ describe('TableArrayEditor - Phantom diff support', () => {
     const diffs: Diff[] = [
       {
         path: [{ kind: 'ListIndex', value: 0 }],
-        expected: person1,
-        actual: emptyRV(),
+        change: { kind: 'ExpectedOnly', value: person1 },
       },
     ];
 
@@ -141,14 +141,16 @@ describe('TableArrayEditor - Phantom diff support', () => {
     const diffs: Diff[] = [
       {
         path: [{ kind: 'ListIndex', value: 0 }],
-        expected: emptyRV(),
-        actual: structVal(
-          personStruct,
-          new Map([
-            ['name', intVal(100)],
-            ['age', intVal(25)],
-          ])
-        ),
+        change: {
+          kind: 'ActualOnly',
+          value: structVal(
+            personStruct,
+            new Map([
+              ['name', intVal(100)],
+              ['age', intVal(25)],
+            ])
+          ),
+        },
       },
     ];
 
@@ -195,8 +197,7 @@ describe('TableArrayEditor - Phantom diff support', () => {
     const diffs: Diff[] = [
       {
         path: [{ kind: 'ListIndex', value: 0 }],
-        expected: person1,
-        actual: emptyRV(),
+        change: { kind: 'ExpectedOnly', value: person1 },
       },
     ];
 
@@ -240,14 +241,16 @@ describe('TableArrayEditor - Phantom diff support', () => {
     const diffs: Diff[] = [
       {
         path: [{ kind: 'ListIndex', value: 0 }],
-        expected: emptyRV(),
-        actual: structVal(
-          personStruct,
-          new Map([
-            ['name', intVal(100)],
-            ['age', intVal(25)],
-          ])
-        ),
+        change: {
+          kind: 'ActualOnly',
+          value: structVal(
+            personStruct,
+            new Map([
+              ['name', intVal(100)],
+              ['age', intVal(25)],
+            ])
+          ),
+        },
       },
     ];
 
@@ -288,25 +291,29 @@ describe('TableArrayEditor - Phantom diff support', () => {
     const diffs: Diff[] = [
       {
         path: [{ kind: 'ListIndex', value: 1 }],
-        expected: emptyRV(),
-        actual: structVal(
-          personStruct,
-          new Map([
-            ['name', intVal(2)],
-            ['age', intVal(35)],
-          ])
-        ),
+        change: {
+          kind: 'ActualOnly',
+          value: structVal(
+            personStruct,
+            new Map([
+              ['name', intVal(2)],
+              ['age', intVal(35)],
+            ])
+          ),
+        },
       },
       {
         path: [{ kind: 'ListIndex', value: 2 }],
-        expected: emptyRV(),
-        actual: structVal(
-          personStruct,
-          new Map([
-            ['name', intVal(3)],
-            ['age', intVal(40)],
-          ])
-        ),
+        change: {
+          kind: 'ActualOnly',
+          value: structVal(
+            personStruct,
+            new Map([
+              ['name', intVal(3)],
+              ['age', intVal(40)],
+            ])
+          ),
+        },
       },
     ];
 

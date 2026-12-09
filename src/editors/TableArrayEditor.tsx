@@ -19,8 +19,7 @@ import {
   findChildIndexDiff,
   canAcceptAppend,
   canRemoveLast,
-  isActualOnly,
-  isExpectedOnly,
+  actualOnlyRow,
 } from '../diff/arrayPresence';
 import {
   getArrayItemLabel,
@@ -380,19 +379,18 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
                 rowIndex
               );
 
+              const actualOnly = actualOnlyRow(rowDiff);
               // Skip phantom rows that aren't actual-only
-              if (isPhantomRow && !(rowDiff && isActualOnly(rowDiff))) {
+              if (isPhantomRow && !actualOnly) {
                 return null;
               }
 
               // Check if this is an expected-only diff (present in expected, empty in actual)
               const isExpectedOnlyRow =
-                !isPhantomRow && rowDiff && isExpectedOnly(rowDiff);
+                !isPhantomRow && rowDiff?.change.kind === 'ExpectedOnly';
 
               // For phantom rows, use the actual value from the diff
-              const displayRow = isPhantomRow
-                ? (rowDiff!.actual as TestValue)
-                : row;
+              const displayRow: TestValue = isPhantomRow ? actualOnly! : row;
 
               const uid = displayRow.attrs?.find((attr) => attr.kind === 'Uid');
               const key = isPhantomRow
@@ -502,8 +500,7 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
                             <button
                               className="phantom-action-btn phantom-accept"
                               onClick={() => {
-                                const elementToInsert = rowDiff!
-                                  .actual as TestValue;
+                                const elementToInsert: TestValue = actualOnly!;
                                 const newArray = [
                                   ...currentArray,
                                   elementToInsert,
