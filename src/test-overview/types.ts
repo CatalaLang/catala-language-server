@@ -1,5 +1,6 @@
 import { type WebviewApi } from 'vscode-webview';
 
+import type { Filter } from '../FilterPin';
 import type { ListedTest } from '../generated/catala_types';
 
 export type TestState = 'Success' | 'Loading' | 'Failed' | 'Unknown';
@@ -12,6 +13,7 @@ export type TestMacro = ListedTest & { loading?: boolean };
 export type TestItemArg = {
   vscode: WebviewApi<unknown>;
   test: TestMacro;
+  filters: Filter[];
   onRun: (testId: string) => void;
 };
 
@@ -19,5 +21,6 @@ export type CardGridArg = {
   vscode: WebviewApi<unknown>;
   filteredScope: string[];
   tests: TestMacro[];
+  filters: Filter[];
   onRun: (testId: string) => void;
 };
