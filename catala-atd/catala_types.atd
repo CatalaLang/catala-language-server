@@ -64,30 +64,24 @@ type duration = {
   days : int;
 }
 
-type runtime_value_raw = [
+type 'a value_shape = [
   | Bool of bool
   | Money of int (* Counted in cents *)
   | Integer of int
   | Decimal of float
   | Date of date
   | Duration of duration
-  | Enum of (enum_declaration * (string * runtime_value option))
-  | Struct of (struct_declaration * (string * runtime_value) list <json repr="object"> <ts repr="map">)
-  | Array of runtime_value list <ocaml repr="array">
+  | Enum of (enum_declaration * (string * 'a option))
+  | Struct of (struct_declaration * (string * 'a) list <json repr="object"> <ts repr="map">)
+  | Array of 'a list <ocaml repr="array">
 ] <ocaml repr="classic">
+
+type runtime_value_raw = [ inherit runtime_value value_shape ] <ocaml repr="classic">
 
 (* A value as a test holds it: a runtime value, possibly with blanks the editor
    tracks. Same JSON as [runtime_value] on the constructors they share. *)
 type test_value_raw = [
-  | Bool of bool
-  | Money of int (* Counted in cents *)
-  | Integer of int
-  | Decimal of float
-  | Date of date
-  | Duration of duration
-  | Enum of (enum_declaration * (string * test_value option))
-  | Struct of (struct_declaration * (string * test_value) list <json repr="object"> <ts repr="map">)
-  | Array of test_value list <ocaml repr="array">
+  inherit test_value value_shape
   | Unset
     (* Regular input (is_context = false): "not yet provided".
        Must be filled by the user before running a test. Printed as
