@@ -2,6 +2,9 @@
 
 cd "$(dirname "$0")"
 
+# Output is grepped; the CI image sets CATALA_COLOR=always.
+export CATALA_COLOR=never
+
 # --update-reference rewrites the reference_* files from the current writer.
 update_reference=0
 [ "${1:-}" = --update-reference ] && update_reference=1
@@ -18,22 +21,6 @@ function cleanup(){
     rm -f written_*.catala_en written2_*.catala_en
     rm -f dup_assert.catala_en unqual.catala_en
     rm -f tint_inputs.json
-
-# ── a test that does not name its module ────────────────────────────────────
-# Only a hand edit unqualifies the tested scope; guessing a module would
-# rebuild against the wrong one. Refused with a reason, never a bare crash.
-sed 's/scope Optionals\.Grant/scope Grant/' test_optionals.catala_en > unqual.catala_en
-out=$(catala testcase partial-read unqual.catala_en 2>&1)
-n=$(echo "$out" | grep -o '"testing_scope"' | wc -l)
-[ "$n" = 0 ] || { echo "FAIL: partial read kept $n unqualified tests"; exit 1; }
-echo "$out" | grep -q "does not say which module" \
-    || { echo "FAIL: the refusal does not explain the missing module"; exit 1; }
-if catala testcase rebuild unqual.catala_en >/dev/null 2>&1; then
-    echo "FAIL: rebuild accepted a test that does not name its module"; exit 1
-fi
-catala testcase rebuild unqual.catala_en 2>&1 | grep -q "does not say which module" \
-    || { echo "FAIL: the rebuild refusal does not explain the missing module"; exit 1; }
-rm -f unqual.catala_en
     rm -rf _build
     rm -rf "$notes_scratch"
 }
@@ -130,6 +117,22 @@ sed 's/calc\.base equals \$1000\.00/calc.base equals $1234.00/' test_optionals.c
     | catala testcase rebuild --buffer-path test_optionals.catala_en - 2>/dev/null \
     | grep -q '123400' \
     || { echo "FAIL: the rebuild did not read the buffer on stdin"; exit 1; }
+
+# ── a test that does not name its module ────────────────────────────────────
+# Only a hand edit unqualifies the tested scope; guessing a module would
+# rebuild against the wrong one. Refused with a reason, never a bare crash.
+sed 's/scope Optionals\.Grant/scope Grant/' test_optionals.catala_en > unqual.catala_en
+out=$(catala testcase partial-read unqual.catala_en 2>&1)
+n=$(echo "$out" | grep -o '"testing_scope"' | wc -l)
+[ "$n" = 0 ] || { echo "FAIL: partial read kept $n unqualified tests"; exit 1; }
+echo "$out" | grep -q "does not say which module" \
+    || { echo "FAIL: the refusal does not explain the missing module"; exit 1; }
+if catala testcase rebuild unqual.catala_en >/dev/null 2>&1; then
+    echo "FAIL: rebuild accepted a test that does not name its module"; exit 1
+fi
+catala testcase rebuild unqual.catala_en 2>&1 | grep -q "does not say which module" \
+    || { echo "FAIL: the rebuild refusal does not explain the missing module"; exit 1; }
+rm -f unqual.catala_en
 
 # ── refusals and drifts that must be answers, not crashes ──────────────────
 ref_scratch=$(mktemp -d)

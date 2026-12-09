@@ -12,6 +12,8 @@
 # "Using Output_types" import is present in the generated file.
 
 set -e
+# Output is grepped; the CI image sets CATALA_COLOR=always.
+export CATALA_COLOR=never
 cd "$(dirname "$0")/output_module_deps_fixtures"
 
 clerk start
