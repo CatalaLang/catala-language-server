@@ -1036,12 +1036,7 @@ let list_scopes include_dirs options =
       (fun _sn -> function
         | { I.scope_visibility = Private; _ } -> None
         | sc -> (
-          if
-            scope_inputs prg.program_lang
-              (model_ctx prg (Input Test_editor))
-              (Editor.inputs sc)
-            = []
-          then
+          if Editor.inputs sc = [] then
             (* We do not consider no-input scopes *)
             None
           else

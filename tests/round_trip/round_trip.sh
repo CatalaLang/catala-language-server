@@ -143,7 +143,6 @@ refuses() { # command file expected-text
 }
 refuses partial-read test_flags.catala_en 'rule'
 refuses read test_local.catala_en 'names no module'
-refuses list-scopes fn.catala_en 'function type'
 refuses partial-read test_lists.catala_en 'mixing'
 # a context variable set in a call is kept, and left out when not overridden
 written=$(cd "$ref_scratch" && catala testcase read test_calls.catala_en | catala testcase write -l en)
@@ -237,6 +236,14 @@ catala testcase generate formes_fr.catala_fr --scope T_aucune --default-values \
     | catala testcase write -l fr | tr -s ' \n' ' ' \
     | grep -q -- 'résultat de Formes_fr.S_aucune avec { -- x: 0 }' \
     || { echo "FAIL: the French call to S_aucune"; exit 1; }
+
+# a scope that cannot be tested (S_in_fn takes a function) is left out, not
+# the whole list
+scopes=$(catala testcase list-scopes forms.catala_en 2>&1)
+echo "$scopes" | grep -q '"name":"T_none"' \
+    || { echo "FAIL: list-scopes should list T_none: $scopes"; exit 1; }
+echo "$scopes" | grep -q '"name":"S_in_fn"' \
+    && { echo "FAIL: list-scopes should leave out S_in_fn: $scopes"; exit 1; }
 
 # ── partial read ────────────────────────────────────────────────────────────
 # A healthy test must survive recovery intact: write the recovery back out and
