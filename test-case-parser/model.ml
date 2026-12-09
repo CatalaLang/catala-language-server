@@ -179,7 +179,7 @@ and get_scope_call lang ctx scope =
       O.scope_name = qualified_struct_name lang info.out_struct_name;
       inputs =
         scope_inputs lang ctx
-          (Editor.call_arguments ctx.decl_ctx
+          (Editor.offered_inputs Test_editor ctx.decl_ctx
              ~scope_inputs:(Editor.find_inputs ctx.scopes)
              inputs);
     }
@@ -397,7 +397,7 @@ let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
       | Ok (Call called) ->
         (* A call needs what the scope takes, not what it gives. *)
         Editor.inputs (ScopeName.Map.find called ctx.scopes)
-        |> Editor.call_arguments decl_ctx
+        |> Editor.offered_inputs Test_editor decl_ctx
              ~scope_inputs:(Editor.find_inputs ctx.scopes)
         |> List.fold_left
              (fun acc (i : Editor.input) -> process_typ acc i.typ)
@@ -427,7 +427,10 @@ let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
   let acc =
     List.fold_left
       (fun acc (i : Editor.input) -> process_typ ctx acc i.typ)
-      ModuleName.Set.empty (Editor.inputs scope)
+      ModuleName.Set.empty
+      (Editor.offered_inputs editor decl_ctx
+         ~scope_inputs:(Editor.find_inputs ctx.scopes)
+         (Editor.inputs scope))
   in
   StructField.Map.fold
     (fun _ ty acc -> process_typ { ctx with use = Assertion } acc ty)
@@ -454,7 +457,11 @@ let get_scope_def
   {
     O.name = ScopeName.base sc.scope_uid;
     module_name;
-    inputs = scope_inputs lang ctx (Editor.inputs sc);
+    inputs =
+      scope_inputs lang ctx
+        (Editor.offered_inputs editor ctx.decl_ctx
+           ~scope_inputs:(Editor.find_inputs ctx.scopes)
+           (Editor.inputs sc));
     outputs;
     module_deps = retrieve_scope_module_deps ~editor prg sc;
   }

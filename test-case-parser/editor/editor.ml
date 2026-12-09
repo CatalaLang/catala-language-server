@@ -206,10 +206,13 @@ let can_represent editor decl_ctx ~scope_inputs =
 let can_assert decl_ctx =
   represent Assertion ~scope_inputs:(fun _ -> None) decl_ctx
 
-let call_arguments decl_ctx ~scope_inputs =
+let offered_inputs editor decl_ctx ~scope_inputs =
   List.filter (fun i ->
       (not i.is_context)
-      || Result.is_ok (can_represent Test_editor decl_ctx ~scope_inputs i.typ))
+      (* the interpreter reads no JSON input for a scope taking a function,
+         even one left out *)
+      || editor = Run_with
+      || Result.is_ok (can_represent editor decl_ctx ~scope_inputs i.typ))
 
 module I = Desugared.Ast
 
@@ -253,14 +256,16 @@ let can_test editor (prg : I.program) (scope : I.scope) =
   let decl_ctx = prg.program_ctx in
   let scope_inputs = find_inputs (all_scopes prg) in
   let ( let* ) = Result.bind in
+  let in_variable var =
+    Result.map_error (fun because -> In_variable { var; because })
+  in
+  let* () =
+    first
+      (fun i ->
+        in_variable i.name (can_represent editor decl_ctx ~scope_inputs i.typ))
+      (offered_inputs editor decl_ctx ~scope_inputs (inputs scope))
+  in
   first
-    (fun (var, ty, input, is_output) ->
-      Result.map_error
-        (fun because -> In_variable { var; because })
-        (let* () =
-           if input <> Catala_runtime.NoInput then
-             can_represent editor decl_ctx ~scope_inputs ty
-           else Ok ()
-         in
-         if is_output then can_assert decl_ctx ty else Ok ()))
+    (fun (var, ty, _, is_output) ->
+      if is_output then in_variable var (can_assert decl_ctx ty) else Ok ())
     (io_vars scope)

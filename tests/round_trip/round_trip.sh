@@ -232,6 +232,17 @@ catala testcase generate forms.catala_en --scope T_ctx_fn --default-values \
     | catala testcase write -l en \
     | grep -q -- 'output of Forms.S_ctx_fn with { -- x: 0 }' \
     || { echo "FAIL: a call to S_ctx_fn should give x alone"; exit 1; }
+# a tested scope's function context variable (rate) keeps its default in the
+# test editor; "run with" refuses the scope, as its JSON cannot omit a function
+catala testcase generate forms.catala_en --scope S_ctx_fn --default-values \
+    | catala testcase write -l en > written_ctx_fn.catala_en
+grep -q 'definition s_ctx_fn.x equals 0' written_ctx_fn.catala_en \
+    && ! grep -q rate written_ctx_fn.catala_en \
+    || { echo "FAIL: the test of S_ctx_fn should give x alone"; exit 1; }
+clerk typecheck written_ctx_fn.catala_en || exit 1
+catala testcase generate forms.catala_en --scope S_ctx_fn --editor run-with 2>&1 \
+    | grep -q 'rate: function type' \
+    || { echo "FAIL: \"run with\" should refuse S_ctx_fn"; exit 1; }
 catala testcase generate formes_fr.catala_fr --scope T_aucune --default-values \
     | catala testcase write -l fr | tr -s ' \n' ' ' \
     | grep -q -- 'résultat de Formes_fr.S_aucune avec { -- x: 0 }' \

@@ -119,13 +119,15 @@ val can_assert : decl_ctx -> typ -> (unit, refusal) result
 val all_scopes : Desugared.Ast.program -> Desugared.Ast.scope ScopeName.Map.t
 (** The program's scopes and those of the modules it uses. *)
 
-val call_arguments :
+val offered_inputs :
+  t ->
   decl_ctx ->
   scope_inputs:(ScopeName.t -> input list option) ->
   input list ->
   input list
-(** The inputs of a scope a call offers: all but the context variables the test
-    editor cannot enter. *)
+(** The inputs of a scope the editor offers, for a call or for the tested scope:
+    in the test editor, all but the context variables it cannot give, which keep
+    their default; in "run with", all. *)
 
 val inputs : Desugared.Ast.scope -> input list
 (** What a scope takes, context variables included. *)
@@ -136,5 +138,5 @@ val find_inputs :
 
 val can_test :
   t -> Desugared.Ast.program -> Desugared.Ast.scope -> (unit, refusal) result
-(** Can the editor give every input of the scope and expect every output? If
-    not, an [In_variable] naming the variable. *)
+(** Can the editor give every input of the scope it offers and expect every
+    output? If not, an [In_variable] naming the variable. *)

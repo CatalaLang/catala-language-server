@@ -268,7 +268,8 @@ let () =
     ~title:"a call leaves out a context variable it cannot give"
     ~tags:["unit"; "editor"] (fun () ->
       match
-        Editor.call_arguments decl_ctx ~scope_inputs fn_in_context.inputs
+        Editor.offered_inputs Test_editor decl_ctx ~scope_inputs
+          fn_in_context.inputs
       with
       | [{ name = "x"; _ }] -> Lwt.return_unit
       | l ->
