@@ -157,10 +157,15 @@
   "generalTests.tooltip.reload": "Odśwież listę testów",
   "generalTests.tooltip.reloading": "Odświeżanie…",
   "generalTests.tooltip.filterScope": "Filtruj testy według zakresu „{scope}”",
+  "generalTests.tooltip.addFilter": "Dodaj ten filtr",
   "generalTests.tooltip.openGui": "Otwórz edytor Catala",
   "generalTests.tooltip.openTextEditor": "Otwórz edytor tekstu",
   "generalTests.tooltip.stateSuccess": "Test zaliczony",
   "generalTests.tooltip.stateFailed": "Test niezaliczony",
   "generalTests.tooltip.stateLoading": "Test w trakcie…",
-  "generalTests.tooltip.stateUnknown": "Test nigdy nie uruchomiony"
+  "generalTests.tooltip.stateUnknown": "Test nigdy nie uruchomiony",
+  "filterPin.inclusion": "Chcę, aby „{filter}” występowało",
+  "filterPin.exclusion": "Nie chcę, aby „{filter}” występowało",
+  "filterPin.ignore": "Ignoruj filtr „{filter}”",
+  "filterPin.removeFilter": "Usuń ten filtr"
 }

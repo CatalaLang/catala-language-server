@@ -157,10 +157,15 @@
   "generalTests.tooltip.reload": "Reload the test list",
   "generalTests.tooltip.reloading": "Reloading…",
   "generalTests.tooltip.filterScope": "Filter the tests on the \"{scope}\" scope",
+  "generalTests.tooltip.addFilter": "Add this filter",
   "generalTests.tooltip.openGui": "Open the Catala editor",
   "generalTests.tooltip.openTextEditor": "Open the text editor",
   "generalTests.tooltip.stateSuccess": "Test passed",
   "generalTests.tooltip.stateFailed": "Test failed",
   "generalTests.tooltip.stateLoading": "Test running…",
-  "generalTests.tooltip.stateUnknown": "Test never run"
+  "generalTests.tooltip.stateUnknown": "Test never run",
+  "filterPin.inclusion": "I want \"{filter}\" to appear",
+  "filterPin.exclusion": "I do not want \"{filter}\" to appear",
+  "filterPin.ignore": "Ignore filter \"{filter}\"",
+  "filterPin.removeFilter": "Remove this filter"
 }

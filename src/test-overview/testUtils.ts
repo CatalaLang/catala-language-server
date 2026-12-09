@@ -1,3 +1,4 @@
+import type { Filter } from '../FilterPin';
 import type { ListedTest } from '../generated/catala_types';
 import type { TestMacro, TestState } from './types';
 
@@ -43,7 +44,7 @@ export function testMacro(success?: boolean): TestState {
 /**
  * Function to verify if a test passes all the filters
  * @param test checks the filters on this test
- * @param filterBar the content of the search bar
+ * @param filters the pins of the search bar
  * @param filterScope the different Scopes that are filtered
  * @param filterGui tells if we want tests that are generated from the
  * testcase editor
@@ -51,30 +52,42 @@ export function testMacro(success?: boolean): TestState {
  */
 export function matchFilter(
   test: ListedTest,
-  filterRaw: string,
+  filters: Filter[],
   filterScope: string[],
   filterGui: boolean
 ): boolean {
-  let filter = filterRaw.toLowerCase();
-  let searchBarFilter =
-    testTitle(test).toLowerCase().includes(filter) ||
-    testDescription(test).toLowerCase().includes(filter) ||
-    testingScope(test).toLowerCase().includes(filter) ||
-    (test.relative_filename ?? test.filename).toLowerCase().includes(filter);
+  // Every `include` pin must match and no `exclude` pin may; `ignore` pins
+  // do not count.
+  let pinsMatch = filters.every((pin) => {
+    if (pin.option == 'ignore') {
+      return true;
+    }
+    let filter = pin.filter.toLowerCase().trim();
+    let match =
+      testTitle(test).toLowerCase().includes(filter) ||
+      testDescription(test).toLowerCase().includes(filter) ||
+      testingScope(test).toLowerCase().includes(filter) ||
+      (test.relative_filename ?? test.filename).toLowerCase().includes(filter);
+    return pin.option == 'include' ? match : !match;
+  });
   let scopeFilter =
     filterScope.length == 0
       ? true
       : filterScope.some((value) => testingScope(test) == value);
   let guiFilter = filterGui ? isGui(test) : true;
-  return searchBarFilter && scopeFilter && guiFilter;
+  return pinsMatch && scopeFilter && guiFilter;
 }
 
 export function noFilter(
-  filter: string,
+  filters: Filter[],
   filterScope: string[],
   filterGui: boolean
 ): boolean {
-  return filter.trim() == '' && filterScope.length == 0 && filterGui == false;
+  return (
+    filters.every((pin) => pin.option == 'ignore') &&
+    filterScope.length == 0 &&
+    filterGui == false
+  );
 }
 
 // Explicitly `false`: a test that was never run has no `last_run` and does
