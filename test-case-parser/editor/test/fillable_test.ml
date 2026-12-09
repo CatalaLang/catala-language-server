@@ -264,7 +264,10 @@ let () =
   Tezt.Test.register ~__FILE__
     ~title:"a call leaves out a context variable it cannot give"
     ~tags:["unit"; "fillable"] (fun () ->
-      match Editor.call_arguments decl_ctx ~scope_inputs s_ctx_fn with
+      match
+        Editor.call_arguments decl_ctx ~scope_inputs
+          (Option.get (scope_inputs s_ctx_fn))
+      with
       | [{ name = "x"; _ }] -> Lwt.return_unit
       | l ->
         Tezt.Test.fail "S_ctx_fn's call offers [%s], expected [x]"

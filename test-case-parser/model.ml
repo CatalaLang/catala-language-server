@@ -171,9 +171,9 @@ and get_struct lang ctx struct_name =
   { O.struct_name = qualified_struct_name lang struct_name; fields }
 
 and get_scope_call lang ctx scope =
-  match ScopeName.Map.find_opt scope ctx.scopes with
+  match Editor.find_inputs ctx.scopes scope with
   | None -> raise (Unsupported "a call to a scope this program does not load")
-  | Some _ ->
+  | Some inputs ->
     let info = ScopeName.Map.find scope ctx.decl_ctx.ctx_scopes in
     {
       O.scope_name = qualified_struct_name lang info.out_struct_name;
@@ -181,7 +181,7 @@ and get_scope_call lang ctx scope =
         scope_inputs lang ctx
           (Editor.call_arguments ctx.decl_ctx
              ~scope_inputs:(Editor.find_inputs ctx.scopes)
-             scope);
+             inputs);
     }
 
 and scope_inputs lang ctx inputs =
@@ -390,9 +390,9 @@ let retrieve_scope_module_deps ~editor (prg : I.program) (scope : I.scope) =
       match representation ctx sname with
       | Ok (Call called) ->
         (* A call needs what the scope takes, not what it gives. *)
-        Editor.call_arguments decl_ctx
-          ~scope_inputs:(Editor.find_inputs ctx.scopes)
-          called
+        Editor.inputs (ScopeName.Map.find called ctx.scopes)
+        |> Editor.call_arguments decl_ctx
+             ~scope_inputs:(Editor.find_inputs ctx.scopes)
         |> List.fold_left
              (fun acc (i : Editor.input) -> process_typ acc i.typ)
              acc

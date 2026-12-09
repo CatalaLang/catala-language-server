@@ -28,7 +28,6 @@ type t =
   | Test_editor  (** Writes Catala, calls included. *)
   | Run_with  (** Passes JSON, which cannot hold a call. *)
 
-(** Where a value goes. *)
 type use = Input of t | Assertion  (** an expected value of an output *)
 
 (** How a value of a struct is given. *)
@@ -40,9 +39,8 @@ type representation =
 type refusal =
   | Unsupported of string
       (** A type no editor gives, e.g. ["function type"]. *)
-  | Function_in_results of { scope : ScopeName.t; asserted : bool }
-      (** No literal of [scope]'s results, and no call either: "run with", or an
-          expected value when [asserted]. *)
+  | Function_in_results of { scope : ScopeName.t; use : use }
+      (** No literal of [scope]'s results, and [use] allows no call. *)
   | Cannot_enter_input of {
       scope : ScopeName.t;
       var : string;
@@ -115,11 +113,10 @@ val all_scopes : Desugared.Ast.program -> Desugared.Ast.scope ScopeName.Map.t
 val call_arguments :
   decl_ctx ->
   scope_inputs:(ScopeName.t -> input list option) ->
-  ScopeName.t ->
+  input list ->
   input list
-(** The inputs a call to this scope offers: all but the context variables the
-    test editor cannot enter. Fails if [scope_inputs] does not know the scope.
-*)
+(** The inputs of a scope a call offers: all but the context variables the test
+    editor cannot enter. *)
 
 val inputs : Desugared.Ast.scope -> input list
 (** What a scope takes, context variables included. *)
