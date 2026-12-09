@@ -315,27 +315,8 @@ let rec get_value : type a.
             (StructField.Map.bindings fields) )
     | EInj { name; e; _ } when EnumName.equal ConstantNames.option_enum name
       -> (
-      match Typing.expr ctx.decl_ctx e |> Expr.unbox with
-      | ELit LUnit, _ty ->
-        let none_field =
-          EnumConstructor.to_string ConstantNames.none_constr, None
-        in
-        let decl =
-          {
-            O.enum_name = EnumName.to_string ConstantNames.option_enum;
-            constructors = [none_field];
-            ctor_attrs = [];
-          }
-        in
-        O.Enum (decl, none_field)
-      | _, Typed { ty; _ } ->
+      let present ty =
         let some_field =
-          let ty =
-            match ty with
-            | TForAll _, _ ->
-              (* e.g., while reading 'Present content impossible' *) O.TUnset
-            | ty -> get_typ lang ctx ty
-          in
           EnumConstructor.to_string ConstantNames.some_constr, Some ty
         in
         let some_value =
@@ -349,7 +330,32 @@ let rec get_value : type a.
             ctor_attrs = [];
           }
         in
-        O.Enum (decl, some_value))
+        O.Enum (decl, some_value)
+      in
+      match e with
+      | EScopeCall { scope; _ }, _ ->
+        (* Typing a call needs its input struct, built only at dcalc. *)
+        present (O.TScopeCall (get_scope_call lang ctx scope))
+      | _ -> (
+        match Typing.expr ctx.decl_ctx e |> Expr.unbox with
+        | ELit LUnit, _ty ->
+          let none_field =
+            EnumConstructor.to_string ConstantNames.none_constr, None
+          in
+          let decl =
+            {
+              O.enum_name = EnumName.to_string ConstantNames.option_enum;
+              constructors = [none_field];
+              ctor_attrs = [];
+            }
+          in
+          O.Enum (decl, none_field)
+        | _, Typed { ty; _ } ->
+          present
+            (match ty with
+            | TForAll _, _ ->
+              (* e.g., while reading 'Present content impossible' *) O.TUnset
+            | ty -> get_typ lang ctx ty)))
     | EInj { name; e = ELit LUnit, _; cons } ->
       O.Enum (get_enum lang ctx name, (EnumConstructor.to_string cons, None))
     | EInj { name; e; cons } ->
