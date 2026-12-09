@@ -39,30 +39,26 @@ type refusal =
 let rec refusal_to_string = function
   | Unsupported what -> what
   | Function_in_results { scope; use } ->
-    Printf.sprintf "the results of %s hold a function, which %s"
+    Printf.sprintf "%s's results hold a function, which %s"
       (ScopeName.to_string scope)
       (match use with
-      | Assertion -> "an expected value cannot write"
-      | Input _ -> "\"run with\" cannot pass")
+      | Assertion -> "an expected value can't write"
+      | Input _ -> "\"run with\" can't pass")
+  | Cannot_enter_input { scope; var; because = Unsupported what } ->
+    no_call scope (Printf.sprintf "its input %s has a %s" var what)
   | Cannot_enter_input { scope; var; because } ->
-    Printf.sprintf
-      "the results of %s hold a function, so only a call gives them, but its \
-       input %s cannot be entered (%s)"
-      (ScopeName.to_string scope)
-      var
-      (refusal_to_string because)
-  | Unknown_inputs scope ->
-    Printf.sprintf
-      "the results of %s hold a function, so only a call gives them, but its \
-       inputs are unknown"
-      (ScopeName.to_string scope)
-  | Calls_itself scope ->
-    Printf.sprintf
-      "the results of %s hold a function, so only a call gives them, but a \
-       call to it would contain itself"
-      (ScopeName.to_string scope)
+    no_call scope (Printf.sprintf "its input %s can't be given" var)
+    ^ "; "
+    ^ refusal_to_string because
+  | Unknown_inputs scope -> no_call scope "its inputs are unknown"
+  | Calls_itself scope -> no_call scope "the call would contain itself"
   | In_variable { var; because } ->
-    Printf.sprintf "%s (%s)" (refusal_to_string because) var
+    Printf.sprintf "%s: %s" var (refusal_to_string because)
+
+and no_call scope why =
+  Printf.sprintf "%s can't be called (%s) and its results hold a function"
+    (ScopeName.to_string scope)
+    why
 
 type input = { name : string; typ : typ; is_context : bool }
 

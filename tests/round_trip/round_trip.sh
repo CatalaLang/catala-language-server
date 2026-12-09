@@ -149,7 +149,7 @@ written=$(cd "$ref_scratch" && catala testcase read test_calls.catala_en | catal
 echo "$written" | grep -q -- '-- k: 2' \
     || { echo "FAIL: a call's context variable was not written back: $written"; exit 1; }
 out=$(cd "$ref_scratch" && catala testcase generate calls.catala_en --scope Gives 2>&1)
-echo "$out" | grep -q "which an expected value cannot write (s)" \
+echo "$out" | grep -q "s: Sub's results hold a function, which an expected value can't write" \
     || { echo "FAIL: a scope-typed output should be refused: $out"; exit 1; }
 # a plain input missing from a call reads as unset (Catala rejects it only at dcalc)
 sed 's/{ -- x: 1 -- k: 2 }/{ -- k: 2 }/' "$ref_scratch/test_calls.catala_en" > "$ref_scratch/test_call_missing.catala_en"
@@ -550,7 +550,7 @@ node -e '
   const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
   const n = d.notes.find(([k]) => k === "Other");
   if (!n) { console.error("FAIL: expected an Other note, got " + JSON.stringify(d.notes)); process.exit(1); }
-  if (!/unsupported: function type/.test(n[1].error))
+  if (!/unsupported: rate: function type/.test(n[1].error))
     { console.error("FAIL: the note does not say what was unsupported: " + n[1].error); process.exit(1); }
   if (d.tests.some((t) => t.rebuilt !== undefined)) { console.error("FAIL: rebuilt against a scope the editor cannot describe"); process.exit(1); }
 ' "$notes_scratch/other.json" || exit 1
