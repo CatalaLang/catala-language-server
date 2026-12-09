@@ -138,6 +138,7 @@ export default function TestOverview({
           filtered={filteredTests}
           grid={grid}
           filterScope={filterScope}
+          filters={filters}
           onRun={onRun}
         />
       )}

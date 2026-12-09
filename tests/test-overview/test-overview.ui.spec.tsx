@@ -127,9 +127,10 @@ const pins = (text: string): HTMLElement[] =>
 
 /** The card of the test of that title. */
 function card(title: string): HTMLElement {
-  const item = screen
-    .getByText(title, { selector: '.test-title' })
-    .closest('.test-item');
+  // On the whole text of the title, which a highlight cuts into pieces.
+  const item = Array.from(document.querySelectorAll('.test-title'))
+    .find((e) => e.textContent == title)
+    ?.closest('.test-item');
   if (!(item instanceof HTMLElement)) {
     throw new Error(`No card for ${title}`);
   }
@@ -197,6 +198,27 @@ describe('filters', () => {
     expect(cardTitles()).toEqual(['Early retirement']);
     expect(search().value).toBe('');
     screen.getByTitle('I want "retirement" to appear');
+  });
+
+  it('the text an include pin matches is highlighted, whatever its case', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('RETIRE');
+    expect(
+      Array.from(card('Early retirement').querySelectorAll('mark')).map(
+        (m) => m.textContent
+      )
+    ).toEqual(['retire']);
+  });
+
+  it('an exclude pin highlights nothing', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('children');
+    fireEvent.click(pins('children')[0]);
+    pin('two');
+    fireEvent.click(pins('two')[0]);
+    expect(document.querySelectorAll('mark')).toHaveLength(0);
   });
 
   it('a click on a pin cycles it: include, exclude, ignore', () => {
