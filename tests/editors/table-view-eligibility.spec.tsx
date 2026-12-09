@@ -13,7 +13,7 @@ import type {
   Typ,
   StructDeclaration,
   EnumDeclaration,
-  RuntimeValue,
+  TestValue,
   ValueDef,
   Option,
 } from '../../src/generated/catala_types';
@@ -28,7 +28,7 @@ import { rv, intVal, arrayVal, structVal, enumVal } from './test-helpers';
 
 function renderArrayEditor(
   elementType: Typ,
-  items: RuntimeValue[]
+  items: TestValue[]
 ): ReturnType<typeof render> {
   const valueDef: ValueDef = {
     value: arrayVal(items),

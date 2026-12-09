@@ -4,16 +4,8 @@
  * - expected-only: present in expected, absent in actual.
  * - Append-only accept and delete-last are path-stable; middle ops invalidate.
  */
-import type {
-  Diff,
-  PathSegment,
-  RuntimeValue,
-} from '../generated/catala_types';
+import type { Diff, PathSegment } from '../generated/catala_types';
 import { isPathPrefix } from './highlight';
-
-function isEmptyValue(rv: RuntimeValue): boolean {
-  return rv.value.kind === 'Empty';
-}
 
 function childIndexFromPath(
   parentPath: PathSegment[],
@@ -35,11 +27,11 @@ export function findChildIndexDiff(
 }
 
 export function isActualOnly(d: Diff): boolean {
-  return isEmptyValue(d.expected) && !isEmptyValue(d.actual);
+  return d.expected === undefined && d.actual !== undefined;
 }
 
 export function isExpectedOnly(d: Diff): boolean {
-  return !isEmptyValue(d.expected) && isEmptyValue(d.actual);
+  return d.expected !== undefined && d.actual === undefined;
 }
 
 export function computeActualOnlyIndices(

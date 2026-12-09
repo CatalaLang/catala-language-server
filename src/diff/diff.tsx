@@ -11,7 +11,6 @@ export function isAtomicRuntime(rv: RuntimeValue): boolean {
     case 'Decimal':
     case 'Date':
     case 'Duration':
-    case 'Empty':
       return true;
     default:
       return false;

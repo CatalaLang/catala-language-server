@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
 } from '../../src/generated/catala_types';
@@ -40,10 +40,10 @@ describe('Nested struct initialization', () => {
 
   it('should initialize all nested struct fields when editing a nested field on Unset item', () => {
     // Start with an Unset item (what getDefaultValue returns for structs)
-    const unsetItem: RuntimeValue = { value: { kind: 'Unset' }, attrs: [] };
+    const unsetItem: TestValue = { value: { kind: 'Unset' }, attrs: [] };
 
     // Edit nested field: address.city
-    const newCityValue: RuntimeValue = {
+    const newCityValue: TestValue = {
       value: { kind: 'String', value: 'Paris' },
       attrs: [],
     };
@@ -90,13 +90,13 @@ describe('Nested struct initialization', () => {
 
   it('should initialize all nested struct fields when using setNestedValue directly', () => {
     // Start with a Person struct where address is Unset
-    const personFields = new Map<string, RuntimeValue>([
+    const personFields = new Map<string, TestValue>([
       ['name', { value: { kind: 'Unset' }, attrs: [] }],
       ['age', { value: { kind: 'Unset' }, attrs: [] }],
       ['address', { value: { kind: 'Unset' }, attrs: [] }],
     ]);
 
-    const newCityValue: RuntimeValue = {
+    const newCityValue: TestValue = {
       value: { kind: 'String', value: 'Paris' },
       attrs: [],
     };

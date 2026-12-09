@@ -310,7 +310,8 @@ function formatDiffs(diffs: Diff[]): string {
         return `<${s.value}>`;
     }
   };
-  const pp = (rv: RuntimeValue): string => {
+  const pp = (rv: RuntimeValue | undefined): string => {
+    if (rv === undefined) return '<value>';
     switch (rv.value.kind) {
       case 'Bool':
       case 'Integer':
@@ -330,8 +331,6 @@ function formatDiffs(diffs: Diff[]): string {
         return rv.value.value[0].struct_name;
       case 'Array':
         return `[${rv.value.value.map(pp).join(', ')}]`;
-      default:
-        return '<value>';
     }
   };
   return diffs

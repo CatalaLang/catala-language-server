@@ -84,7 +84,7 @@ let read_program includes path_to_build options =
   let prg = Desugared.Disambiguate.program prg in
   prg, ctx
 
-let rec generate_default_value lang (typ : O.typ) : O.runtime_value =
+let rec generate_default_value lang (typ : O.typ) : O.test_value =
   let value =
     match typ with
     | TBool -> O.Bool false
@@ -154,11 +154,11 @@ let patch_paths
     | TArray t -> TArray (patch_typ t)
     | TArrow (tl, t) -> TArrow (List.map patch_typ tl, patch_typ t)
   in
-  let rec patch_value : O.runtime_value -> O.runtime_value =
+  let rec patch_value : O.test_value -> O.test_value =
    fun ({ value; attrs } as v) ->
     match value with
     | O.Bool _ | O.Money _ | O.Integer _ | O.Decimal _ | O.Date _ | O.Duration _
-    | O.Empty | O.Unset | O.NotOverridden ->
+    | O.Unset | O.NotOverridden ->
       v
     | O.Enum (enum_decl, (cstr, rv_opt)) ->
       {
@@ -654,10 +654,6 @@ let rec convert_atd_to_runtime_value : O.runtime_value -> Catala_runtime.Value.t
   | Array l ->
     let l = Array.map convert_atd_to_runtime_value l in
     V (Array Fun.id, l)
-  | Unset -> failwith "Cannot convert 'Unset' atd value to Catala runtime value"
-  | NotOverridden ->
-    failwith "Cannot convert 'NotOverridden' atd value to Catala runtime value"
-  | Empty -> failwith "Cannot convert 'Empty' atd value to Catala runtime value"
 
 let interpret_program dcalc_prg scope_name build_term_to_interp =
   Interpreter.load_runtime_modules
@@ -705,7 +701,7 @@ let test_outputs_of dcalc_prg out_struct actual_results =
         } ))
     actual_results
 
-let rec convert_to_json_input ({ value; _ } : O.runtime_value) : Yojson.Safe.t =
+let rec convert_to_json_input ({ value; _ } : O.test_value) : Yojson.Safe.t =
   let open O in
   let convert_runtime_raw = function
     | Bool b -> `Bool b
@@ -725,7 +721,7 @@ let rec convert_to_json_input ({ value; _ } : O.runtime_value) : Yojson.Safe.t =
       `Assoc
         (List.filter_map
            (function
-             | _, ({ value = Enum (_decl, (c, None)); _ } : O.runtime_value)
+             | _, ({ value = Enum (_decl, (c, None)); _ } : O.test_value)
                when c = option_absent ->
                None
              | fname, v -> Some (fname, convert_to_json_input v))
@@ -734,7 +730,6 @@ let rec convert_to_json_input ({ value; _ } : O.runtime_value) : Yojson.Safe.t =
     | Unset -> failwith "convert_to_json_input: cannot convert 'unset' values"
     | NotOverridden ->
       failwith "convert_to_json_input: cannot convert 'NotOverridden' values"
-    | Empty -> failwith "convert_to_json_input: cannot convert 'empty' values"
   in
   convert_runtime_raw value
 
@@ -756,7 +751,7 @@ let run_with_inputs
         .in_struct_name
     in
     let ty = TStruct in_struct, Pos.void in
-    let atd_test_inputs : O.runtime_value =
+    let atd_test_inputs : O.test_value =
       Lexing.from_string (Yojson.Safe.to_string scope_input)
       |> J.read_test_inputs (Yojson.init_lexer ())
       |> fun fields ->
@@ -850,7 +845,9 @@ let run_test include_dirs options testing_scope =
   in
   let diffs =
     compute_diff expected_results actual_results
-    |> List.map (proj_diff (get_value dcalc_prg.lang dcalc_prg.decl_ctx))
+    |> List.map
+         (proj_diff (fun e ->
+              runtime_value_of (get_value dcalc_prg.lang dcalc_prg.decl_ctx e)))
   in
   let assert_failures = not (failed_asserts = []) in
   let test_run = { O.test; O.assert_failures; O.diffs } in

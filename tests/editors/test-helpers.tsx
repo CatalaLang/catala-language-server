@@ -9,67 +9,63 @@ import type {
   Test,
   TestIo,
   Typ,
-  RuntimeValue,
-  RuntimeValueRaw,
+  TestValue,
+  TestValueRaw,
   StructDeclaration,
   EnumDeclaration,
   ValueDef,
 } from '../../src/generated/catala_types';
 
-export function rv(raw: RuntimeValueRaw): RuntimeValue {
+export function rv(raw: TestValueRaw): TestValue {
   return { value: raw, attrs: [] };
 }
 
-export function rvWithUid(raw: RuntimeValueRaw, uid: string): RuntimeValue {
+export function rvWithUid(raw: TestValueRaw, uid: string): TestValue {
   return { value: raw, attrs: [{ kind: 'Uid', value: uid }] };
 }
 
-export function intVal(n: number): RuntimeValue {
+export function intVal(n: number): TestValue {
   return rv({ kind: 'Integer', value: n });
 }
 
-export function moneyVal(cents: number): RuntimeValue {
+export function moneyVal(cents: number): TestValue {
   return rv({ kind: 'Money', value: cents });
 }
 
-export function dateVal(
-  year: number,
-  month: number,
-  day: number
-): RuntimeValue {
+export function dateVal(year: number, month: number, day: number): TestValue {
   return rv({ kind: 'Date', value: { year, month, day } });
 }
 
-export function boolVal(b: boolean): RuntimeValue {
+export function boolVal(b: boolean): TestValue {
   return rv({ kind: 'Bool', value: b });
 }
 
-export function emptyRV(): RuntimeValue {
-  return rv({ kind: 'Empty' });
+export function emptyRV(): undefined {
+  return undefined;
 }
 
-export function arrayVal(items: RuntimeValue[]): RuntimeValue {
+export function arrayVal(items: TestValue[]): TestValue {
   return rv({ kind: 'Array', value: items });
 }
 
-export function arrayValueDef(items: RuntimeValue[]): ValueDef {
+export function arrayValueDef(items: TestValue[]): ValueDef {
   return { value: arrayVal(items) };
 }
 
 export function structVal(
   decl: StructDeclaration,
-  fields: Map<string, RuntimeValue>,
+  fields: Map<string, TestValue>,
   uid?: string
-): RuntimeValue {
-  const raw: RuntimeValueRaw = { kind: 'Struct', value: [decl, fields] };
+): TestValue {
+  const raw: TestValueRaw = { kind: 'Struct', value: [decl, fields] };
   return uid ? rvWithUid(raw, uid) : rv(raw);
 }
 
 export function enumVal(
   decl: EnumDeclaration,
   label: string,
-  payload?: RuntimeValue
-): RuntimeValue {
+  payload?: TestValue
+): TestValue {
   return rv({
     kind: 'Enum',
     value: [decl, [label, payload ? { value: payload } : null]],
@@ -140,12 +136,12 @@ function getLastCallValue(onValueChange: any) {
   if (!calls || calls.length === 0) return null;
   const lastCall = calls[calls.length - 1];
   if (!lastCall || lastCall.length === 0) return null;
-  // The structure is: TestIo -> value (optional) -> value (RuntimeValue) -> value (RuntimeValueRaw)
+  // The structure is: TestIo -> value (optional) -> value (TestValue) -> value (TestValueRaw)
   const testIO = lastCall[0];
   if (!testIO) return null;
   // testIO.value is the optional value field
-  // testIO.value.value is the RuntimeValue
-  // testIO.value.value.value is the RuntimeValueRaw
+  // testIO.value.value is the TestValue
+  // testIO.value.value.value is the TestValueRaw
   return testIO.value?.value?.value;
 }
 

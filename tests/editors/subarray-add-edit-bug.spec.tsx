@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
 } from '../../src/generated/catala_types';
 
@@ -46,7 +46,7 @@ describe('TableArrayEditor - Sub-array add and edit bug (stale closure)', () => 
     };
 
     // Helper to create a role
-    const createRole = (desc: number): RuntimeValue => ({
+    const createRole = (desc: number): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
@@ -71,7 +71,7 @@ describe('TableArrayEditor - Sub-array add and edit bug (stale closure)', () => 
       }, // Newly added
     ];
 
-    const personWithRoles: RuntimeValue = {
+    const personWithRoles: TestValue = {
       value: {
         kind: 'Struct',
         value: [
@@ -96,7 +96,7 @@ describe('TableArrayEditor - Sub-array add and edit bug (stale closure)', () => 
     let arraySnapshot = [personWithRoles]; // Captured in closure
     const updateParentCalls: any[] = [];
 
-    const buggyUpdateItem = (itemIndex: number, newValue: RuntimeValue) => {
+    const buggyUpdateItem = (itemIndex: number, newValue: TestValue) => {
       // This simulates the OLD code: reads from stale arraySnapshot
       const person = arraySnapshot[0]; // STALE - captured at render
       const roles = (person.value as any).value[1].get('rôles').value.value;
@@ -135,7 +135,7 @@ describe('TableArrayEditor - Sub-array add and edit bug (stale closure)', () => 
     // so the last call "wins" but earlier updates are lost
 
     // FIXED approach:
-    const fixedUpdateAllItems = (newItems: RuntimeValue[]) => {
+    const fixedUpdateAllItems = (newItems: TestValue[]) => {
       // Read currentArray ONCE
       const person = arraySnapshot[0];
 

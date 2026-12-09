@@ -85,9 +85,19 @@ export type RuntimeValueRaw =
 | { kind: 'Enum'; value: [EnumDeclaration, [string, Option<RuntimeValue>]] }
 | { kind: 'Struct'; value: [StructDeclaration, Map<string, RuntimeValue>] }
 | { kind: 'Array'; value: RuntimeValue[] }
+
+export type TestValueRaw =
+| { kind: 'Bool'; value: boolean }
+| { kind: 'Money'; value: number /*int*/ }
+| { kind: 'Integer'; value: number /*int*/ }
+| { kind: 'Decimal'; value: number }
+| { kind: 'Date'; value: Date }
+| { kind: 'Duration'; value: Duration }
+| { kind: 'Enum'; value: [EnumDeclaration, [string, Option<TestValue>]] }
+| { kind: 'Struct'; value: [StructDeclaration, Map<string, TestValue>] }
+| { kind: 'Array'; value: TestValue[] }
 | { kind: 'Unset' }
 | { kind: 'NotOverridden' }
-| { kind: 'Empty' }
 
 export type AttrDef =
 | { kind: 'TestDescription'; value: string }
@@ -101,8 +111,13 @@ export type RuntimeValue = {
   attrs: AttrDef[];
 }
 
+export type TestValue = {
+  value: TestValueRaw;
+  attrs: AttrDef[];
+}
+
 export type ValueDef = {
-  value: RuntimeValue;
+  value: TestValue;
   pos?: SourcePosition;
 }
 
@@ -152,8 +167,8 @@ export type PathSegment =
 
 export type Diff = {
   path: PathSegment[];
-  expected: RuntimeValue;
-  actual: RuntimeValue;
+  expected?: RuntimeValue;
+  actual?: RuntimeValue;
 }
 
 export type ParseResults =
@@ -638,26 +653,72 @@ export function writeRuntimeValueRaw(x: RuntimeValueRaw, context: any = x): any 
       return ['Struct', ((x, context) => [writeStructDeclaration(x[0], x), _atd_write_assoc_map_to_object(writeRuntimeValue)(x[1], x)])(x.value, x)]
     case 'Array':
       return ['Array', _atd_write_array(writeRuntimeValue)(x.value, x)]
-    case 'Unset':
-      return 'Unset'
-    case 'NotOverridden':
-      return 'NotOverridden'
-    case 'Empty':
-      return 'Empty'
   }
 }
 
 export function readRuntimeValueRaw(x: any, context: any = x): RuntimeValueRaw {
+  _atd_check_json_tuple(2, x, context)
+  switch (x[0]) {
+    case 'Bool':
+      return { kind: 'Bool', value: _atd_read_bool(x[1], x) }
+    case 'Money':
+      return { kind: 'Money', value: _atd_read_int(x[1], x) }
+    case 'Integer':
+      return { kind: 'Integer', value: _atd_read_int(x[1], x) }
+    case 'Decimal':
+      return { kind: 'Decimal', value: _atd_read_float(x[1], x) }
+    case 'Date':
+      return { kind: 'Date', value: readDate(x[1], x) }
+    case 'Duration':
+      return { kind: 'Duration', value: readDuration(x[1], x) }
+    case 'Enum':
+      return { kind: 'Enum', value: ((x, context): [EnumDeclaration, [string, Option<RuntimeValue>]] => { _atd_check_json_tuple(2, x, context); return [readEnumDeclaration(x[0], x), ((x, context): [string, Option<RuntimeValue>] => { _atd_check_json_tuple(2, x, context); return [_atd_read_string(x[0], x), _atd_read_option(readRuntimeValue)(x[1], x)] })(x[1], x)] })(x[1], x) }
+    case 'Struct':
+      return { kind: 'Struct', value: ((x, context): [StructDeclaration, Map<string, RuntimeValue>] => { _atd_check_json_tuple(2, x, context); return [readStructDeclaration(x[0], x), _atd_read_assoc_object_into_map(readRuntimeValue)(x[1], x)] })(x[1], x) }
+    case 'Array':
+      return { kind: 'Array', value: _atd_read_array(readRuntimeValue)(x[1], x) }
+    default:
+      _atd_bad_json('RuntimeValueRaw', x, context)
+      throw new Error('impossible')
+  }
+}
+
+export function writeTestValueRaw(x: TestValueRaw, context: any = x): any {
+  switch (x.kind) {
+    case 'Bool':
+      return ['Bool', _atd_write_bool(x.value, x)]
+    case 'Money':
+      return ['Money', _atd_write_int(x.value, x)]
+    case 'Integer':
+      return ['Integer', _atd_write_int(x.value, x)]
+    case 'Decimal':
+      return ['Decimal', _atd_write_float(x.value, x)]
+    case 'Date':
+      return ['Date', writeDate(x.value, x)]
+    case 'Duration':
+      return ['Duration', writeDuration(x.value, x)]
+    case 'Enum':
+      return ['Enum', ((x, context) => [writeEnumDeclaration(x[0], x), ((x, context) => [_atd_write_string(x[0], x), _atd_write_option(writeTestValue)(x[1], x)])(x[1], x)])(x.value, x)]
+    case 'Struct':
+      return ['Struct', ((x, context) => [writeStructDeclaration(x[0], x), _atd_write_assoc_map_to_object(writeTestValue)(x[1], x)])(x.value, x)]
+    case 'Array':
+      return ['Array', _atd_write_array(writeTestValue)(x.value, x)]
+    case 'Unset':
+      return 'Unset'
+    case 'NotOverridden':
+      return 'NotOverridden'
+  }
+}
+
+export function readTestValueRaw(x: any, context: any = x): TestValueRaw {
   if (typeof x === 'string') {
     switch (x) {
       case 'Unset':
         return { kind: 'Unset' }
       case 'NotOverridden':
         return { kind: 'NotOverridden' }
-      case 'Empty':
-        return { kind: 'Empty' }
       default:
-        _atd_bad_json('RuntimeValueRaw', x, context)
+        _atd_bad_json('TestValueRaw', x, context)
         throw new Error('impossible')
     }
   }
@@ -677,13 +738,13 @@ export function readRuntimeValueRaw(x: any, context: any = x): RuntimeValueRaw {
       case 'Duration':
         return { kind: 'Duration', value: readDuration(x[1], x) }
       case 'Enum':
-        return { kind: 'Enum', value: ((x, context): [EnumDeclaration, [string, Option<RuntimeValue>]] => { _atd_check_json_tuple(2, x, context); return [readEnumDeclaration(x[0], x), ((x, context): [string, Option<RuntimeValue>] => { _atd_check_json_tuple(2, x, context); return [_atd_read_string(x[0], x), _atd_read_option(readRuntimeValue)(x[1], x)] })(x[1], x)] })(x[1], x) }
+        return { kind: 'Enum', value: ((x, context): [EnumDeclaration, [string, Option<TestValue>]] => { _atd_check_json_tuple(2, x, context); return [readEnumDeclaration(x[0], x), ((x, context): [string, Option<TestValue>] => { _atd_check_json_tuple(2, x, context); return [_atd_read_string(x[0], x), _atd_read_option(readTestValue)(x[1], x)] })(x[1], x)] })(x[1], x) }
       case 'Struct':
-        return { kind: 'Struct', value: ((x, context): [StructDeclaration, Map<string, RuntimeValue>] => { _atd_check_json_tuple(2, x, context); return [readStructDeclaration(x[0], x), _atd_read_assoc_object_into_map(readRuntimeValue)(x[1], x)] })(x[1], x) }
+        return { kind: 'Struct', value: ((x, context): [StructDeclaration, Map<string, TestValue>] => { _atd_check_json_tuple(2, x, context); return [readStructDeclaration(x[0], x), _atd_read_assoc_object_into_map(readTestValue)(x[1], x)] })(x[1], x) }
       case 'Array':
-        return { kind: 'Array', value: _atd_read_array(readRuntimeValue)(x[1], x) }
+        return { kind: 'Array', value: _atd_read_array(readTestValue)(x[1], x) }
       default:
-        _atd_bad_json('RuntimeValueRaw', x, context)
+        _atd_bad_json('TestValueRaw', x, context)
         throw new Error('impossible')
     }
   }
@@ -737,16 +798,30 @@ export function readRuntimeValue(x: any, context: any = x): RuntimeValue {
   };
 }
 
+export function writeTestValue(x: TestValue, context: any = x): any {
+  return {
+    'value': _atd_write_required_field('TestValue', 'value', writeTestValueRaw, x.value, x),
+    'attrs': _atd_write_required_field('TestValue', 'attrs', _atd_write_array(writeAttrDef), x.attrs, x),
+  };
+}
+
+export function readTestValue(x: any, context: any = x): TestValue {
+  return {
+    value: _atd_read_required_field('TestValue', 'value', readTestValueRaw, x['value'], x),
+    attrs: _atd_read_required_field('TestValue', 'attrs', _atd_read_array(readAttrDef), x['attrs'], x),
+  };
+}
+
 export function writeValueDef(x: ValueDef, context: any = x): any {
   return {
-    'value': _atd_write_required_field('ValueDef', 'value', writeRuntimeValue, x.value, x),
+    'value': _atd_write_required_field('ValueDef', 'value', writeTestValue, x.value, x),
     'pos': _atd_write_optional_field(writeSourcePosition, x.pos, x),
   };
 }
 
 export function readValueDef(x: any, context: any = x): ValueDef {
   return {
-    value: _atd_read_required_field('ValueDef', 'value', readRuntimeValue, x['value'], x),
+    value: _atd_read_required_field('ValueDef', 'value', readTestValue, x['value'], x),
     pos: _atd_read_optional_field(readSourcePosition, x['pos'], x),
   };
 }
@@ -896,16 +971,16 @@ export function readPathSegment(x: any, context: any = x): PathSegment {
 export function writeDiff(x: Diff, context: any = x): any {
   return {
     'path': _atd_write_required_field('Diff', 'path', _atd_write_array(writePathSegment), x.path, x),
-    'expected': _atd_write_required_field('Diff', 'expected', writeRuntimeValue, x.expected, x),
-    'actual': _atd_write_required_field('Diff', 'actual', writeRuntimeValue, x.actual, x),
+    'expected': _atd_write_optional_field(writeRuntimeValue, x.expected, x),
+    'actual': _atd_write_optional_field(writeRuntimeValue, x.actual, x),
   };
 }
 
 export function readDiff(x: any, context: any = x): Diff {
   return {
     path: _atd_read_required_field('Diff', 'path', _atd_read_array(readPathSegment), x['path'], x),
-    expected: _atd_read_required_field('Diff', 'expected', readRuntimeValue, x['expected'], x),
-    actual: _atd_read_required_field('Diff', 'actual', readRuntimeValue, x['actual'], x),
+    expected: _atd_read_optional_field(readRuntimeValue, x['expected'], x),
+    actual: _atd_read_optional_field(readRuntimeValue, x['actual'], x),
   };
 }
 

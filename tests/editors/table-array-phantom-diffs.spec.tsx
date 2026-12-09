@@ -5,7 +5,7 @@ import enMessages from '../../src/locales/en.json';
 import type {
   Diff,
   PathSegment,
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   ValueDef,
 } from '../../src/generated/catala_types';

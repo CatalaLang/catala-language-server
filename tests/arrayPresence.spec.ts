@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type {
   Diff,
   PathSegment,
-  RuntimeValue,
+  TestValue,
 } from '../src/generated/catala_types';
 import {
   computeActualOnlyIndices,
@@ -14,10 +14,10 @@ import {
   isExpectedOnly,
 } from '../src/diff/arrayPresence';
 
-function rvEmpty(): RuntimeValue {
-  return { value: { kind: 'Empty' }, attrs: [] };
+function rvEmpty(): undefined {
+  return undefined;
 }
-function rvInt(n: number): RuntimeValue {
+function rvInt(n: number): TestValue {
   return { value: { kind: 'Integer', value: n }, attrs: [] };
 }
 function childPath(parent: PathSegment[], idx: number): PathSegment[] {

@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
 } from '../../src/generated/catala_types';
@@ -28,7 +28,7 @@ const familyDecl: StructDeclaration = {
   ]),
 };
 const familyTyp: Typ = { kind: 'TStruct', value: familyDecl };
-const kid = (age: number): RuntimeValue =>
+const kid = (age: number): TestValue =>
   structVal(kidDecl, new Map([['age', intVal(age)]]));
 const family = structVal(
   familyDecl,
@@ -60,7 +60,7 @@ function Pane({
   testId,
 }: {
   typ: Typ;
-  value: RuntimeValue;
+  value: TestValue;
   testId: string;
 }): React.JSX.Element {
   return (
@@ -79,7 +79,7 @@ function Linked({
   right = [familyTyp, family],
   linked = true,
 }: {
-  right?: [Typ, RuntimeValue];
+  right?: [Typ, TestValue];
   linked?: boolean;
 }): React.JSX.Element {
   const views = useLinkedViewsState();

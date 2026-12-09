@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
 } from '../../src/generated/catala_types';
@@ -8,7 +8,7 @@ import type {
 // This is a copy of the computeSubArrays function from TableArrayEditor
 // to test it in isolation
 function computeSubArrays(
-  rows: RuntimeValue[],
+  rows: TestValue[],
   arrayFields: { label: string; fieldPath: string[]; arrayType: Typ }[]
 ): Array<{
   label: string;
@@ -17,7 +17,7 @@ function computeSubArrays(
   items: Array<{
     parentRowIndex: number;
     itemIndex: number;
-    value: RuntimeValue;
+    value: TestValue;
   }>;
 }> {
   const groupedByField = new Map();
@@ -30,7 +30,7 @@ function computeSubArrays(
       const structData = row.value.value[1];
 
       // Get nested value by path
-      let currentValue: RuntimeValue | undefined = undefined;
+      let currentValue: TestValue | undefined = undefined;
       if (fieldPath.length > 0) {
         currentValue = structData.get(fieldPath[0]);
       }
@@ -73,7 +73,7 @@ describe('Sub-table rendering with Unset/Invalid items', () => {
     };
 
     // Helper to create a role with a computed struct value
-    const createComputedRole = (name: string): RuntimeValue => ({
+    const createComputedRole = (name: string): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
@@ -87,18 +87,18 @@ describe('Sub-table rendering with Unset/Invalid items', () => {
     });
 
     // Helper to create an Unset role (not yet computed)
-    const createUnsetRole = (): RuntimeValue => ({
+    const createUnsetRole = (): TestValue => ({
       value: { kind: 'Unset' },
       attrs: [],
     });
 
     // Helper to create an Invalid role (computation error)
-    const createInvalidRole = (): RuntimeValue => ({
+    const createInvalidRole = (): TestValue => ({
       value: { kind: 'Invalid' },
       attrs: [],
     });
 
-    const createPerson = (roles: RuntimeValue[]): RuntimeValue => ({
+    const createPerson = (roles: TestValue[]): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
@@ -124,7 +124,7 @@ describe('Sub-table rendering with Unset/Invalid items', () => {
     // - 5 parent rows (persons)
     // - 8 total role items across all parents
     // - Mix of computed Struct values, Unset, and Invalid
-    const rows: RuntimeValue[] = [
+    const rows: TestValue[] = [
       createPerson([
         createComputedRole('Role1'), // Computed
         createComputedRole('Role2'), // Computed

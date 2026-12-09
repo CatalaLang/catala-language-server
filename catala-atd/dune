@@ -2,13 +2,13 @@
  (targets catala_types_j.ml catala_types_j.mli)
  (deps catala_types.atd)
  (action
-  (run atdgen -j -j-std %{deps})))
+  (run atdgen -j -j-std -rec %{deps})))
 
 (rule
  (targets catala_types_t.ml catala_types_t.mli)
  (deps catala_types.atd)
  (action
-  (run atdgen -t %{deps})))
+  (run atdgen -t -rec %{deps})))
 
 (rule
  (mode
@@ -24,4 +24,9 @@
  (package catala-lsp)
  (name catala_types_atd)
  (modules catala_types_t catala_types_j)
+ ; -rec: atdgen 2.16 -j misorders two recursive groups that share a dependency
+ ; (here runtime_value and test_value); one group sidesteps it, but makes the
+ ; shared constructor and field names duplicates within it.
+ (flags
+  (:standard -w -30))
  (libraries atdgen-runtime))

@@ -45,7 +45,7 @@ type row = {
   what : string;
   old_typ : O.typ;
   new_typ : O.typ;
-  value : O.runtime_value;
+  value : O.test_value;
   outcome : O.carry_outcome;
 }
 
@@ -631,21 +631,23 @@ let check_carries_across_option () =
 (* Every row of a list is rendered with the list's one element type: a row
    whose constructor or present option the first row lacked showed blank. *)
 let check_list_type_covers_every_row () =
-  let row kind amt = O.TStruct { struct_name = "M.Row"; fields = ["kind", kind; "amt", amt] } in
-  let first = row (TEnum (colour ["Red", None])) (TOption TUnset) in
-  let second =
-    row (TEnum (colour ["Green", Some O.TInt])) (TOption TMoney)
+  let row kind amt =
+    O.TStruct { struct_name = "M.Row"; fields = ["kind", kind; "amt", amt] }
   in
+  let first = row (TEnum (colour ["Red", None])) (TOption TUnset) in
+  let second = row (TEnum (colour ["Green", Some O.TInt])) (TOption TMoney) in
   let expected =
-    row
-      (TEnum (colour ["Red", None; "Green", Some O.TInt]))
-      (TOption TMoney)
+    row (TEnum (colour ["Red", None; "Green", Some O.TInt])) (TOption TMoney)
   in
   (match R.merge_shape first second with
   | Some t when t = expected -> ()
   | Some t -> failwith ("merged to " ^ Model.typ_name t)
   | None -> failwith "two rows of one record type did not merge");
-  match R.merge_shape (TEnum (colour ["Red", None])) (TEnum (colour ["Red", Some O.TInt])) with
+  match
+    R.merge_shape
+      (TEnum (colour ["Red", None]))
+      (TEnum (colour ["Red", Some O.TInt]))
+  with
   | None -> ()
   | Some _ -> failwith "one constructor with and without a payload merged"
 

@@ -12,7 +12,7 @@ import type {
   Diff,
   EnumDeclaration,
   PathSegment,
-  RuntimeValue,
+  TestValue,
   Typ,
 } from '../src/generated/catala_types';
 import { tEnum, tRat, enumValue } from './helpers';
@@ -38,13 +38,13 @@ const optionalDecl: EnumDeclaration = {
   ctor_attrs: new Map(),
 };
 
-function present(payload: RuntimeValue): RuntimeValue {
+function present(payload: TestValue): TestValue {
   return enumValue(optionalDecl, 'Present', payload);
 }
 
 const optionTyp: Typ = { kind: 'TOption', value: innerTyp };
 
-function renderWithDiffs(diffs: Diff[], value: RuntimeValue): HTMLElement {
+function renderWithDiffs(diffs: Diff[], value: TestValue): HTMLElement {
   const { container } = render(
     <IntlProvider locale="en" messages={enMessages}>
       <AssertionValueEditor

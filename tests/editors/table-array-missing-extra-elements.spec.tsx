@@ -15,7 +15,7 @@ import enMessages from '../../src/locales/en.json';
 import type {
   Diff,
   PathSegment,
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   ValueDef,
 } from '../../src/generated/catala_types';
@@ -40,7 +40,7 @@ function renderTableEditor(props: {
   structType: StructDeclaration;
   valueDef: ValueDef;
   diffs: Diff[];
-  onValueChange?: (newValue: RuntimeValue) => void;
+  onValueChange?: (newValue: TestValue) => void;
   onDiffResolved?: (path: PathSegment[]) => void;
 }) {
   const elementType = { kind: 'TStruct' as const, value: props.structType };

@@ -13,7 +13,8 @@ import type {
   TestIo,
   StructDeclaration,
   RuntimeValue,
-  RuntimeValueRaw,
+  TestValue,
+  TestValueRaw,
   EnumDeclaration,
   Typ,
   ValueDef,
@@ -31,18 +32,18 @@ import { isAtomicRuntime } from '../diff/diff';
 import { confirm } from '../messaging/confirm';
 import { Hint } from './Hint';
 
-// Helper to create a RuntimeValue from a RuntimeValueRaw, preserving attrs
+// Helper to create a TestValue from a TestValueRaw, preserving attrs
 export function createRuntimeValue(
-  newValueRaw: RuntimeValueRaw,
-  originalRuntimeValue?: RuntimeValue
-): RuntimeValue {
+  newValueRaw: TestValueRaw,
+  originalRuntimeValue?: TestValue
+): TestValue {
   return {
     value: newValueRaw,
     attrs: originalRuntimeValue?.attrs ?? [],
   };
 }
 
-function makeUnset(originalRuntimeValue?: RuntimeValue): RuntimeValue {
+function makeUnset(originalRuntimeValue?: TestValue): TestValue {
   // Use Unset as a GUI placeholder; server/runtime should treat it as "impossible" value.
   return createRuntimeValue({ kind: 'Unset' }, originalRuntimeValue);
 }
@@ -56,8 +57,8 @@ function optionEnumDeclaration(payloadType: Typ): EnumDeclaration {
 
 export function getDefaultValue(
   typ: Typ,
-  originalRuntimeValue?: RuntimeValue
-): RuntimeValue {
+  originalRuntimeValue?: TestValue
+): TestValue {
   // Arrays and options have a "sane default": empty list, Absent.
   // All other types start as explicit Unset placeholders.
   switch (typ.kind) {
@@ -136,7 +137,7 @@ export default function ValueEditor(props: Props): ReactElement {
   } = props;
   const { typ, value: valueDef } = testIO;
 
-  const handleValueChange = (newRuntimeValue: RuntimeValue): void => {
+  const handleValueChange = (newRuntimeValue: TestValue): void => {
     if (!editable) {
       throw new Error('Attempted to change a read-only value');
     }
@@ -289,7 +290,7 @@ function isValidInt(value: string): boolean {
 
 type IntEditorProps = {
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editable?: boolean;
 };
 
@@ -325,7 +326,7 @@ function IntEditor(props: IntEditorProps): ReactElement {
 
     if (isValidInt(valueStr)) {
       setIsInvalid(false);
-      const newValueRaw: RuntimeValueRaw = {
+      const newValueRaw: TestValueRaw = {
         kind: 'Integer',
         value: Number(valueStr),
       };
@@ -371,7 +372,7 @@ function IntEditor(props: IntEditorProps): ReactElement {
 
 type DateEditorProps = {
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editable?: boolean;
 };
 
@@ -439,7 +440,7 @@ function DateEditor(props: DateEditorProps): ReactElement {
   const commitDate = (date: ReturnType<typeof parseDate>): void => {
     if (date) {
       setIsInvalid(false);
-      const newValueRaw: RuntimeValueRaw = { kind: 'Date', value: date };
+      const newValueRaw: TestValueRaw = { kind: 'Date', value: date };
       props.onValueChange(createRuntimeValue(newValueRaw, runtimeValue));
     } else {
       setIsInvalid(true);
@@ -530,7 +531,7 @@ function isValidRat(value: string): boolean {
 
 type RatEditorProps = {
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editable?: boolean;
 };
 
@@ -575,7 +576,7 @@ function RatEditor(props: RatEditorProps): ReactElement {
 
     if (isValidRat(valueStr)) {
       setIsInvalid(false);
-      const newValueRaw: RuntimeValueRaw = {
+      const newValueRaw: TestValueRaw = {
         kind: 'Decimal',
         value: Number(valueStr),
       };
@@ -621,7 +622,7 @@ function RatEditor(props: RatEditorProps): ReactElement {
 
 type BoolEditorProps = {
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editable?: boolean;
 };
 
@@ -665,7 +666,7 @@ function BoolEditor(props: BoolEditorProps): ReactElement {
 
 type DurationEditorProps = {
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editable?: boolean;
 };
 
@@ -758,7 +759,7 @@ function DurationEditor(props: DurationEditorProps): ReactElement {
       return;
     }
 
-    const newValueRaw: RuntimeValueRaw = {
+    const newValueRaw: TestValueRaw = {
       kind: 'Duration',
       value: {
         years: yParsed ?? 0,
@@ -859,7 +860,7 @@ function centsToDisplayValue(cents: number | undefined): string {
 
 type MoneyEditorProps = {
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editable?: boolean;
 };
 
@@ -898,7 +899,7 @@ function MoneyEditor(props: MoneyEditorProps): ReactElement {
 
     if (isValidMoney(valueStr)) {
       setIsInvalid(false);
-      const newValueRaw: RuntimeValueRaw = {
+      const newValueRaw: TestValueRaw = {
         kind: 'Money',
         value: centsOf(valueStr),
       };
@@ -950,7 +951,7 @@ function MoneyEditor(props: MoneyEditorProps): ReactElement {
 type StructEditorProps = {
   structDeclaration: StructDeclaration;
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editorHook?: (editor: ReactElement, path: PathSegment[]) => ReactElement;
   currentPath: PathSegment[];
   diffs: Diff[];
@@ -974,11 +975,11 @@ function StructEditor(props: StructEditorProps): ReactElement {
     runtimeValue?.value.kind === 'Struct'
       ? runtimeValue.value.value
       : undefined;
-  const currentMap = currentStructData?.[1] ?? new Map<string, RuntimeValue>();
+  const currentMap = currentStructData?.[1] ?? new Map<string, TestValue>();
 
   const handleFieldChange = (
     fieldName: string,
-    fieldRuntimeValue: RuntimeValue // Note: This is the full RuntimeValue for the field
+    fieldRuntimeValue: TestValue // Note: This is the full TestValue for the field
   ): void => {
     const isStructPresent = runtimeValue?.value.kind === 'Struct';
     const newMap = new Map(currentMap);
@@ -995,7 +996,7 @@ function StructEditor(props: StructEditorProps): ReactElement {
     // Set/overwrite the edited field
     newMap.set(fieldName, fieldRuntimeValue);
 
-    const newValueRaw: RuntimeValueRaw = {
+    const newValueRaw: TestValueRaw = {
       kind: 'Struct',
       value: [structDeclaration, newMap],
     };
@@ -1061,7 +1062,7 @@ function StructEditor(props: StructEditorProps): ReactElement {
 type EnumEditorProps = {
   enumDeclaration: EnumDeclaration;
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editorHook?: (editor: ReactElement, path: PathSegment[]) => ReactElement;
   currentPath: PathSegment[];
   diffs: Diff[];
@@ -1070,8 +1071,13 @@ type EnumEditorProps = {
   onInvalidateDiffs?: (pathPrefix: PathSegment[]) => void;
 };
 
-function needsEnumActualPreview(diff: Diff | undefined): diff is Diff {
-  if (diff?.actual.value.kind !== 'Enum' || diff.expected.value.kind !== 'Enum')
+function needsEnumActualPreview(
+  diff: Diff | undefined
+): diff is Diff & { actual: RuntimeValue } {
+  if (
+    diff?.actual?.value.kind !== 'Enum' ||
+    diff.expected?.value.kind !== 'Enum'
+  )
     return false;
   const [, [labelA, payloadA]] = diff.actual.value.value;
   const [, [labelE]] = diff.expected.value.value;
@@ -1136,13 +1142,13 @@ function EnumEditor(props: EnumEditorProps): ReactElement {
     const newCtor = selected;
     const newCtorType = enumDeclaration.constructors.get(newCtor);
 
-    let newPayload: Option<RuntimeValue> = null;
+    let newPayload: Option<TestValue> = null;
     if (newCtorType?.value) {
       // Initialize payload with default for its type (empty array for arrays, Unset otherwise)
       newPayload = { value: getDefaultValue(newCtorType.value) };
     }
 
-    const newValueRaw: RuntimeValueRaw = {
+    const newValueRaw: TestValueRaw = {
       kind: 'Enum',
       value: [enumDeclaration, [newCtor, newPayload]],
     };
@@ -1151,13 +1157,13 @@ function EnumEditor(props: EnumEditorProps): ReactElement {
 
   const handlePayloadChange = (newPayloadTestIo: TestIo): void => {
     // newPayloadTestIo contains the updated ValueDef for the payload
-    const newPayloadValue = newPayloadTestIo.value?.value ?? null; // Extract RuntimeValue or null
+    const newPayloadValue = newPayloadTestIo.value?.value ?? null; // Extract TestValue or null
 
-    // Construct the Option<RuntimeValue> correctly
-    const newPayloadOption: Option<RuntimeValue> =
+    // Construct the Option<TestValue> correctly
+    const newPayloadOption: Option<TestValue> =
       newPayloadValue === null ? null : { value: newPayloadValue };
 
-    const newValueRaw: RuntimeValueRaw = {
+    const newValueRaw: TestValueRaw = {
       kind: 'Enum',
       value: [enumDeclaration, [currentCtor!, newPayloadOption]],
     };
@@ -1258,7 +1264,7 @@ function EnumEditor(props: EnumEditorProps): ReactElement {
 }
 
 // A single value is quick to retype; a filled struct or list is not.
-function needsClearConfirm(rv: RuntimeValue): boolean {
+function needsClearConfirm(rv: TestValue): boolean {
   const v = rv.value;
   switch (v.kind) {
     case 'Array':
@@ -1302,7 +1308,7 @@ function OptionEditor(props: EnumEditorProps): ReactElement {
   const [ctor, payload] = enumData;
   const absentLabel = getOptionCtorLabel('Absent', intl);
 
-  const setCtor = (newCtor: string, newPayload: Option<RuntimeValue>): void =>
+  const setCtor = (newCtor: string, newPayload: Option<TestValue>): void =>
     onValueChange(
       createRuntimeValue(
         { kind: 'Enum', value: [enumDeclaration, [newCtor, newPayload]] },

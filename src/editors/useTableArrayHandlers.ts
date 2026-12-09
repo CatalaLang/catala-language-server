@@ -4,8 +4,8 @@
  */
 
 import type {
-  RuntimeValue,
-  RuntimeValueRaw,
+  TestValue,
+  TestValueRaw,
   Typ,
   PathSegment,
 } from '../generated/catala_types';
@@ -21,7 +21,7 @@ import {
 } from './tableArrayUtils';
 
 type TableArrayHandlers = {
-  updateParent: (newArray: RuntimeValue[]) => void;
+  updateParent: (newArray: TestValue[]) => void;
   handleAdd: () => void;
   handleDelete: (index: number) => Promise<void>;
   handleMove: (fromIndex: number, toIndex: number) => void;
@@ -33,12 +33,12 @@ type TableArrayHandlers = {
   handleCellUpdate: (
     rowIndex: number,
     fieldPath: string[],
-    newValue: RuntimeValue
+    newValue: TestValue
   ) => void;
   handleParentSubArrayUpdate: (
     parentRowIndex: number,
     fieldPath: string[],
-    newArrayValue: RuntimeValue[]
+    newArrayValue: TestValue[]
   ) => void;
   handleSubArrayItemDelete: (
     parentRowIndex: number,
@@ -65,7 +65,7 @@ type TableArrayHandlers = {
   ) => void;
   handleSubTableChange: (
     subArray: SubArrayDescriptor,
-    newValue: RuntimeValue
+    newValue: TestValue
   ) => void;
   handleAddSubArrayItem: (
     parentRowIndex: number,
@@ -75,10 +75,10 @@ type TableArrayHandlers = {
 };
 
 type UseTableArrayHandlersProps = {
-  currentArray: RuntimeValue[];
-  runtimeValue: RuntimeValue | undefined;
+  currentArray: TestValue[];
+  runtimeValue: TestValue | undefined;
   elementType: Typ;
-  onValueChange: (newValue: RuntimeValue) => void;
+  onValueChange: (newValue: TestValue) => void;
   onInvalidateDiffs?: (pathPrefix: PathSegment[]) => void;
   currentPath: PathSegment[];
 };
@@ -99,8 +99,8 @@ export function useTableArrayHandlers(
   const structType =
     elementType.kind === 'TStruct' ? elementType.value : undefined;
 
-  const updateParent = (newArray: RuntimeValue[]): void => {
-    const newValueRaw: RuntimeValueRaw = { kind: 'Array', value: newArray };
+  const updateParent = (newArray: TestValue[]): void => {
+    const newValueRaw: TestValueRaw = { kind: 'Array', value: newArray };
     onValueChange(createRuntimeValue(newValueRaw, runtimeValue));
   };
 
@@ -164,7 +164,7 @@ export function useTableArrayHandlers(
       throw new Error(`handleLabelChange: invalid rowIndex ${rowIndex}`);
     }
 
-    const newRow: RuntimeValue = {
+    const newRow: TestValue = {
       ...row,
       attrs: setArrayItemLabel(row.attrs, newLabel),
     };
@@ -179,7 +179,7 @@ export function useTableArrayHandlers(
   const handleCellUpdate = (
     rowIndex: number,
     fieldPath: string[],
-    newValue: RuntimeValue
+    newValue: TestValue
   ): void => {
     const newArray = [...currentArray];
 
@@ -207,15 +207,15 @@ export function useTableArrayHandlers(
   const handleParentSubArrayUpdate = (
     parentRowIndex: number,
     fieldPath: string[],
-    newArrayValue: RuntimeValue[]
+    newArrayValue: TestValue[]
   ): void => {
     const row = currentArray[parentRowIndex];
-    const newArrayRuntimeValue: RuntimeValue = {
+    const newArrayRuntimeValue: TestValue = {
       value: { kind: 'Array', value: newArrayValue },
       attrs: [],
     };
 
-    let newRow: RuntimeValue;
+    let newRow: TestValue;
     if (row.value.kind === 'Struct') {
       // Existing struct - update the sub-array field
       const [structDecl, structData] = row.value.value;
@@ -236,7 +236,7 @@ export function useTableArrayHandlers(
           'handleParentSubArrayUpdate: structType required for Unset rows'
         );
       }
-      const newItemMap = new Map<string, RuntimeValue>();
+      const newItemMap = new Map<string, TestValue>();
       for (const [fieldName, fieldType] of structType.fields.entries()) {
         newItemMap.set(fieldName, getDefaultValue(fieldType));
       }
@@ -266,7 +266,7 @@ export function useTableArrayHandlers(
   const getSubArray = (
     parentRowIndex: number,
     arrayFieldPath: string[]
-  ): RuntimeValue[] => {
+  ): TestValue[] => {
     const row = currentArray[parentRowIndex];
     if (row.value.kind !== 'Struct') {
       throw new Error(
@@ -345,7 +345,7 @@ export function useTableArrayHandlers(
       );
     }
 
-    const newItem: RuntimeValue = {
+    const newItem: TestValue = {
       ...item,
       attrs: setArrayItemLabel(item.attrs, newLabel),
     };
@@ -357,7 +357,7 @@ export function useTableArrayHandlers(
 
   const handleSubTableChange = (
     subArray: SubArrayDescriptor,
-    newValue: RuntimeValue
+    newValue: TestValue
   ): void => {
     if (newValue.value.kind !== 'Array') {
       throw new Error(
@@ -377,7 +377,7 @@ export function useTableArrayHandlers(
     // Group items by parent row
     const updatesByParent = new Map<
       number,
-      { fieldPath: string[]; updates: Map<number, RuntimeValue> }
+      { fieldPath: string[]; updates: Map<number, TestValue> }
     >();
 
     subArray.items.forEach((item, flatIndex) => {
@@ -431,7 +431,7 @@ export function useTableArrayHandlers(
         }
       });
 
-      const newArrayValue: RuntimeValue = createRuntimeValue(
+      const newArrayValue: TestValue = createRuntimeValue(
         { kind: 'Array', value: newSubArray },
         arrayValue
       );
@@ -466,7 +466,7 @@ export function useTableArrayHandlers(
     }
 
     // Get existing sub-array items if row is a Struct, otherwise start with empty array
-    let currentSubArray: RuntimeValue[] = [];
+    let currentSubArray: TestValue[] = [];
     if (row.value.kind === 'Struct') {
       const [, structData] = row.value.value;
       const arrayValue = getNestedValue(structData, arrayFieldPath);

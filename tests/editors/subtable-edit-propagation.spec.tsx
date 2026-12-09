@@ -15,7 +15,7 @@ import { IntlProvider } from 'react-intl';
 import type {
   Typ,
   StructDeclaration,
-  RuntimeValue,
+  TestValue,
   ValueDef,
 } from '../../src/generated/catala_types';
 import { ArrayEditor } from '../../src/editors/ArrayEditor';
@@ -28,7 +28,7 @@ import { rv, intVal, arrayVal, structVal } from './test-helpers';
 
 function renderWithOnChange(
   elementType: Typ,
-  items: RuntimeValue[]
+  items: TestValue[]
 ): { onValueChange: ReturnType<typeof vi.fn> } {
   const onValueChange = vi.fn();
   const valueDef: ValueDef = { value: arrayVal(items) };
@@ -99,7 +99,7 @@ describe('Sub-table edit propagation', () => {
     fireEvent.change(input, { target: { value: '999' } });
 
     expect(onValueChange).toHaveBeenCalled();
-    const newValue = onValueChange.mock.calls[0][0] as RuntimeValue;
+    const newValue = onValueChange.mock.calls[0][0] as TestValue;
     expect(newValue.value.kind).toBe('Array');
     if (newValue.value.kind !== 'Array') return;
 
@@ -158,7 +158,7 @@ describe('Sub-table edit propagation', () => {
     // The non-struct path currently calls updateParent once per parent row.
     // React will use the LAST call, so we must check the last one contains
     // all updates (not just the last parent's).
-    const lastCall = calls[calls.length - 1][0] as RuntimeValue;
+    const lastCall = calls[calls.length - 1][0] as TestValue;
     expect(lastCall.value.kind).toBe('Array');
     if (lastCall.value.kind !== 'Array') return;
 
@@ -225,7 +225,7 @@ describe('Sub-table edit propagation', () => {
     fireEvent.change(input, { target: { value: '999' } });
 
     expect(onValueChange).toHaveBeenCalled();
-    const newValue = onValueChange.mock.calls[0][0] as RuntimeValue;
+    const newValue = onValueChange.mock.calls[0][0] as TestValue;
     expect(newValue.value.kind).toBe('Array');
     if (newValue.value.kind !== 'Array') return;
 

@@ -3,7 +3,7 @@ import { CountBadge } from './badges';
 import type React from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type {
-  RuntimeValue,
+  TestValue,
   Typ,
   ValueDef,
   PathSegment,
@@ -89,7 +89,7 @@ type TableArrayEditorProps = {
   elementType: Typ;
   schema: TableSchema;
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editorHook?: (editor: ReactElement, path: PathSegment[]) => ReactElement;
   currentPath: PathSegment[];
   diffs: Diff[];
@@ -106,8 +106,8 @@ type TableArrayEditorProps = {
 // Render a table cell using ValueEditor
 function renderTableCell(
   fieldType: Typ,
-  value: RuntimeValue | undefined,
-  onChange: (newValue: RuntimeValue) => void,
+  value: TestValue | undefined,
+  onChange: (newValue: TestValue) => void,
   cellPath: PathSegment[],
   editorHook:
     | ((editor: ReactElement, path: PathSegment[]) => ReactElement)
@@ -391,7 +391,7 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
 
               // For phantom rows, use the actual value from the diff
               const displayRow = isPhantomRow
-                ? (rowDiff!.actual as RuntimeValue)
+                ? (rowDiff!.actual as TestValue)
                 : row;
 
               const uid = displayRow.attrs?.find((attr) => attr.kind === 'Uid');
@@ -503,7 +503,7 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
                               className="phantom-action-btn phantom-accept"
                               onClick={() => {
                                 const elementToInsert = rowDiff!
-                                  .actual as RuntimeValue;
+                                  .actual as TestValue;
                                 const newArray = [
                                   ...currentArray,
                                   elementToInsert,
@@ -748,7 +748,7 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
                             attrs: displayRow.attrs || [],
                           };
 
-                    const onChange = (newValue: RuntimeValue): void =>
+                    const onChange = (newValue: TestValue): void =>
                       handlers.handleCellUpdate(
                         rowIndex,
                         col.fieldPath,
@@ -1014,7 +1014,7 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
           },
         }));
 
-        const handleSubValueChange = (newValue: RuntimeValue): void => {
+        const handleSubValueChange = (newValue: TestValue): void => {
           handlers.handleSubTableChange(subArray, newValue);
         };
 

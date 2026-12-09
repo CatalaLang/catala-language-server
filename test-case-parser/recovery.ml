@@ -214,14 +214,14 @@ let read_partial_test_one
   let vlit v = Some O.{ value = v; pos = None } in
   let exception Err of string in
   let rec convert_literal (e : expression) :
-      (O.typ * O.runtime_value, string) Result.t =
+      (O.typ * O.test_value, string) Result.t =
     try convert_literal_unguarded e
     with Message.CompilerError _ | Failure _ | Z.Overflow ->
       Error
         (Printf.sprintf "unreadable literal at %s"
            (Pos.to_string_short (Mark.get e)))
   and convert_literal_unguarded (e : expression) :
-      (O.typ * O.runtime_value, string) Result.t =
+      (O.typ * O.test_value, string) Result.t =
     let ok ty raw =
       Ok (ty, O.{ value = raw; attrs = surface_value_attrs (Mark.get e) })
     in
@@ -543,7 +543,7 @@ let read_partial_tests options : (O.test list * string list, string) Result.t =
    stay. Only call on a value that [value_fits] the type: the asserts below hold
    because fitting rejects a value the declaration has no place for, and
    adoption must never be the one to drop it. *)
-let rec adopt_typ (t : O.typ) (v : O.runtime_value) : O.runtime_value =
+let rec adopt_typ (t : O.typ) (v : O.test_value) : O.test_value =
   let value =
     match t, v.O.value with
     | O.TOption inner, O.Enum (_, (ctor, payload)) ->
@@ -588,10 +588,10 @@ let rec adopt_typ (t : O.typ) (v : O.runtime_value) : O.runtime_value =
    [Partial] has more to say below it. The wire's [carry_outcome] is the same
    without the value. *)
 type carry =
-  | Fits of O.runtime_value
-  | Wrap of O.runtime_value
-  | Unwrap of O.runtime_value
-  | Partial of O.runtime_value * (O.path_segment list * O.carry_outcome) list
+  | Fits of O.test_value
+  | Wrap of O.test_value
+  | Unwrap of O.test_value
+  | Partial of O.test_value * (O.path_segment list * O.carry_outcome) list
   | WasUnset
   | WasAbsentNowRequired
   | TypeChanged of O.typ * O.typ
@@ -611,8 +611,8 @@ let outcome_of : carry -> O.carry_outcome = function
 
 let nested_of = function Partial (_, n) -> n | _ -> []
 
-let carry_rule ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.runtime_value) :
-    carry =
+let carry_rule ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.test_value) : carry
+    =
   match new_typ, old_typ with
   (* [TUnset] is absence of evidence, not a differing type. First, because
      [value_fits] accepts [Unset] against anything. *)
@@ -658,8 +658,8 @@ let path_name (p : O.path_segment list) =
    there, the leaves say it all. A value none of whose parts carry stays
    [TypeChanged], so a list of moneys turned dates is one mark, not one per
    element. *)
-let rec carry_value ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.runtime_value)
-    : carry =
+let rec carry_value ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.test_value) :
+    carry =
   match carry_rule ~old_typ ~new_typ v with
   (* A fit can still hold less than the live type declares: a field the old
      record never had is a blank to report, not a fit to pass. *)
@@ -675,8 +675,8 @@ let rec carry_value ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.runtime_value)
     | None -> leaf)
   | (Partial _ | WasUnset | WasAbsentNowRequired) as c -> c
 
-and carry_inside ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.runtime_value) :
-    (O.runtime_value * (O.path_segment list * O.carry_outcome) list) option =
+and carry_inside ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.test_value) :
+    (O.test_value * (O.path_segment list * O.carry_outcome) list) option =
   let hole typ = (unset_default_value typ).O.value.O.value in
   let nested = ref [] in
   let push seg outcome = nested := ([seg], outcome) :: !nested in
@@ -787,7 +787,7 @@ and carry_inside ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.runtime_value) :
     | O.TOption oi, _, O.Enum (_, (_, Some p)) ->
       let r = carry_value ~old_typ:oi ~new_typ p in
       nested := List.rev_append (nested_of r) !nested;
-      Option.map (fun (c : O.runtime_value) -> c.O.value) (value_of r)
+      Option.map (fun (c : O.test_value) -> c.O.value) (value_of r)
     | _ -> None
   in
   Option.map (fun value -> { v with O.value }, List.rev !nested) result
@@ -1249,7 +1249,7 @@ let rebuild_broken_test
                 with
                 | None -> pair
                 | Some s ->
-                  let rec at (v : O.runtime_value) = function
+                  let rec at (v : O.test_value) = function
                     | [] -> Some v
                     | `EnumPayload c :: rest -> (
                       match v.O.value with

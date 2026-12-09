@@ -5,7 +5,7 @@ import { TableArrayEditor } from '../../src/editors/TableArrayEditor';
 import { tryCreateTableSchema } from '../../src/editors/tableArrayUtils';
 import enMessages from '../../src/locales/en.json';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
   ValueDef,
@@ -25,7 +25,7 @@ describe('TableArrayEditor - Main table should render all items including Imposs
     };
 
     // Helper to create a computed person
-    const createComputedPerson = (id: number): RuntimeValue => ({
+    const createComputedPerson = (id: number): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
@@ -45,14 +45,14 @@ describe('TableArrayEditor - Main table should render all items including Imposs
     });
 
     // Helper to create an impossible person
-    const createImpossiblePerson = (uid: string): RuntimeValue => ({
+    const createImpossiblePerson = (uid: string): TestValue => ({
       value: { kind: 'Impossible' },
       attrs: [{ kind: 'Uid', value: uid }],
     });
 
     // Create 5 computed persons + 3 impossible persons = 8 total
     // This mirrors the actual test data from the Catala buffer
-    const persons: RuntimeValue[] = [
+    const persons: TestValue[] = [
       createComputedPerson(1),
       createComputedPerson(2),
       createComputedPerson(3),

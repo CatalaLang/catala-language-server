@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
 } from '../../src/generated/catala_types';
@@ -24,7 +24,7 @@ describe('computeSubArrays - All items should be collected', () => {
       ]),
     };
 
-    const createPerson = (numRoles: number): RuntimeValue => ({
+    const createPerson = (numRoles: number): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
@@ -51,7 +51,7 @@ describe('computeSubArrays - All items should be collected', () => {
       attrs: [],
     });
 
-    const rows: RuntimeValue[] = [
+    const rows: TestValue[] = [
       createPerson(2), // Person #1: 2 roles
       createPerson(2), // Person #2: 2 roles
       createPerson(0), // Person #3: 0 roles (should not contribute)

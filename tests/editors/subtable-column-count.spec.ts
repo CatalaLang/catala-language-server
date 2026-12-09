@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { RuntimeValue } from '../../src/generated/catala_types';
+import type { TestValue } from '../../src/generated/catala_types';
 
 describe('Sub-table rendering - column count for Unset/Invalid struct items', () => {
   it('Unset struct items should render same number of columns as computed structs (not a single spanning cell)', () => {
@@ -20,7 +20,7 @@ describe('Sub-table rendering - column count for Unset/Invalid struct items', ()
     const atomicFieldCount = 3; // e.g., code, début, fin
 
     // Computed struct item - renders fields individually
-    const computedStructItem: RuntimeValue = {
+    const computedStructItem: TestValue = {
       value: {
         kind: 'Struct',
         value: [{}, new Map()] as any,
@@ -29,13 +29,13 @@ describe('Sub-table rendering - column count for Unset/Invalid struct items', ()
     };
 
     // Unset struct item - SHOULD ALSO render individual cells (one per field)
-    const unsetStructItem: RuntimeValue = {
+    const unsetStructItem: TestValue = {
       value: { kind: 'Unset' },
       attrs: [],
     };
 
     // Invalid struct item - SHOULD ALSO render individual cells (one per field)
-    const invalidStructItem: RuntimeValue = {
+    const invalidStructItem: TestValue = {
       value: { kind: 'Invalid' },
       attrs: [],
     };
@@ -43,7 +43,7 @@ describe('Sub-table rendering - column count for Unset/Invalid struct items', ()
     // Function to calculate expected cell count
     // Structure: [row number] + [controls (if editable)] + [N atomic fields]
     const calculateCellCount = (
-      item: RuntimeValue,
+      item: TestValue,
       editable: boolean,
       fieldCount: number
     ): number => {

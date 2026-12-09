@@ -2,8 +2,8 @@ import type {
   Typ,
   StructDeclaration,
   EnumDeclaration,
-  RuntimeValue,
-  RuntimeValueRaw,
+  TestValue,
+  TestValueRaw,
   ValueDef,
   TestIo,
   Option,
@@ -24,30 +24,30 @@ export function tRat(): Typ {
   return { kind: 'TRat' } as Typ;
 }
 
-function rv(raw: RuntimeValueRaw): RuntimeValue {
+function rv(raw: TestValueRaw): TestValue {
   return { value: raw, attrs: [] };
 }
 
-function vd(r: RuntimeValue): ValueDef {
+function vd(r: TestValue): ValueDef {
   return { value: r };
 }
 
-export function io(typ: Typ, r?: RuntimeValue): TestIo {
+export function io(typ: Typ, r?: TestValue): TestIo {
   return { typ, value: r ? vd(r) : undefined };
 }
 
 export function structValue(
   decl: StructDeclaration,
-  fields: Map<string, RuntimeValue>
-): RuntimeValue {
+  fields: Map<string, TestValue>
+): TestValue {
   return rv({ kind: 'Struct', value: [decl, fields] });
 }
 
 export function enumValue(
   decl: EnumDeclaration,
   label: string,
-  payload?: RuntimeValue | null
-): RuntimeValue {
+  payload?: TestValue | null
+): TestValue {
   return rv({
     kind: 'Enum',
     value: [decl, [label, payload ? { value: payload } : null]],

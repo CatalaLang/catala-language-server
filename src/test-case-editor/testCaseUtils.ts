@@ -52,11 +52,12 @@ function rename(testNames: Set<string>, newTestName: string): string {
  * properly format complex types.
  */
 export function renderAtomicValue(
-  value: RuntimeValue,
+  value: RuntimeValue | undefined,
   formatBool: (b: boolean) => string = (b) => (b ? 'true' : 'false'),
   formatCtor: (decl: EnumDeclaration, name: string) => string = (_, name) =>
     name
 ): string {
+  if (value === undefined) return 'Unknown value';
   const raw = value.value;
   switch (raw.kind) {
     case 'Bool':
@@ -91,8 +92,6 @@ export function renderAtomicValue(
       return raw.value[0].struct_name;
     case 'Array':
       return `Array(${raw.value.length})`;
-    default:
-      return 'Unknown value';
   }
 }
 

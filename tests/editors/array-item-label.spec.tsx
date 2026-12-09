@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
 } from '../../src/generated/catala_types';
@@ -17,8 +17,8 @@ const decl: StructDeclaration = {
 };
 const elementType: Typ = { kind: 'TStruct', value: decl };
 
-function makeItem(label?: string): RuntimeValue {
-  const attrs: RuntimeValue['attrs'] = [
+function makeItem(label?: string): TestValue {
+  const attrs: TestValue['attrs'] = [
     { kind: 'Uid', value: crypto.randomUUID() },
   ];
   if (label !== undefined) attrs.push({ kind: 'ArrayItemLabel', value: label });
@@ -31,7 +31,7 @@ function makeItem(label?: string): RuntimeValue {
   };
 }
 
-function setup(items: RuntimeValue[]) {
+function setup(items: TestValue[]) {
   const onValueChange = vi.fn();
   render(
     <IntlProvider locale="en" messages={enMessages}>
@@ -64,7 +64,7 @@ describe('array item label input', () => {
     const input = screen.getByDisplayValue('old');
     fireEvent.change(input, { target: { value: 'new' } });
     expect(onValueChange).toHaveBeenCalled();
-    const updatedRV: RuntimeValue = onValueChange.mock.calls[0][0];
+    const updatedRV: TestValue = onValueChange.mock.calls[0][0];
     expect(updatedRV.value.kind).toBe('Array');
     if (updatedRV.value.kind !== 'Array') throw new Error('unreachable');
     const labelAttr = updatedRV.value.value[0]?.attrs?.find(

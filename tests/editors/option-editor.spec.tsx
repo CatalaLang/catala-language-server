@@ -12,7 +12,7 @@ import enMessages from '../../src/locales/en.json';
 import ValueEditor from '../../src/editors/ValueEditors';
 import type {
   EnumDeclaration,
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
 } from '../../src/generated/catala_types';
@@ -34,11 +34,11 @@ function optionDecl(payload: Typ): EnumDeclaration {
   };
 }
 
-function absent(payload: Typ): RuntimeValue {
+function absent(payload: Typ): TestValue {
   return rv({ kind: 'Enum', value: [optionDecl(payload), ['Absent', null]] });
 }
 
-function present(payload: Typ, value: RuntimeValue): RuntimeValue {
+function present(payload: Typ, value: TestValue): TestValue {
   return rv({
     kind: 'Enum',
     value: [optionDecl(payload), ['Present', { value }]],
@@ -47,7 +47,7 @@ function present(payload: Typ, value: RuntimeValue): RuntimeValue {
 
 function renderOption(
   typ: Typ,
-  value: RuntimeValue,
+  value: TestValue,
   opts: { editable?: boolean } = {}
 ) {
   const onValueChange = vi.fn();
@@ -62,7 +62,7 @@ function renderOption(
       />
     </IntlProvider>
   );
-  const lastValue = (): RuntimeValue =>
+  const lastValue = (): TestValue =>
     onValueChange.mock.calls.at(-1)![0].value.value;
   return { onValueChange, lastValue };
 }
@@ -90,7 +90,7 @@ describe('OptionEditor', () => {
   });
 
   // Feeds each change back in, like the real test editor.
-  function renderStateful(initial: RuntimeValue) {
+  function renderStateful(initial: TestValue) {
     function Stateful(): React.ReactElement {
       const [value, setValue] = React.useState(initial);
       return (

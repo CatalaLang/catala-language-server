@@ -1,17 +1,13 @@
 /**
- * Utilities for detecting and navigating to Unset/Invalid values in RuntimeValue trees.
+ * Utilities for detecting and navigating to Unset/Invalid values in TestValue trees.
  * Note: NotOverridden (context var using computed default) is intentionally
  * not treated as Unset — it is valid and does not block test runs.
  */
 
-import type {
-  PathSegment,
-  RuntimeValue,
-  Test,
-} from '../generated/catala_types';
+import type { PathSegment, TestValue, Test } from '../generated/catala_types';
 
-/** Recursively checks whether a RuntimeValue contains any Unset values. */
-export function containsUnset(rv: RuntimeValue): boolean {
+/** Recursively checks whether a TestValue contains any Unset values. */
+export function containsUnset(rv: TestValue): boolean {
   switch (rv.value.kind) {
     case 'Unset':
       return true;
@@ -55,7 +51,7 @@ export function scrollToFirstInvalidOrUnset(
 }
 
 function unsetPathIn(
-  rv: RuntimeValue,
+  rv: TestValue,
   prefix: PathSegment[]
 ): PathSegment[] | undefined {
   const raw = rv.value;

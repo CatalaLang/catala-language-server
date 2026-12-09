@@ -5,8 +5,8 @@ import enMessages from '../src/locales/en.json';
 import type {
   Diff,
   PathSegment,
-  RuntimeValue,
-  RuntimeValueRaw,
+  TestValue,
+  TestValueRaw,
   Typ,
   ValueDef,
 } from '../src/generated/catala_types';
@@ -17,17 +17,17 @@ vi.mock('../src/messaging/confirm', () => ({
   confirm: async () => true,
 }));
 
-function rv(value: RuntimeValueRaw): RuntimeValue {
+function rv(value: TestValueRaw): TestValue {
   return { value, attrs: [] };
 }
-function arrayValueDef(items: RuntimeValue[]): ValueDef {
+function arrayValueDef(items: TestValue[]): ValueDef {
   return { value: rv({ kind: 'Array', value: items }) };
 }
-function intRV(n: number): RuntimeValue {
+function intRV(n: number): TestValue {
   return rv({ kind: 'Integer', value: n });
 }
-function emptyRV(): RuntimeValue {
-  return rv({ kind: 'Empty' } as any);
+function emptyRV(): undefined {
+  return undefined;
 }
 
 describe('ArrayEditor - presence actions and invalidation', () => {

@@ -5,7 +5,7 @@ import { TableArrayEditor } from '../../src/editors/TableArrayEditor';
 import { tryCreateTableSchema } from '../../src/editors/tableArrayUtils';
 import enMessages from '../../src/locales/en.json';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
   ValueDef,
@@ -37,7 +37,7 @@ describe('TableArrayEditor - Sub-table move button disabled state', () => {
     };
 
     // Helper to create a role
-    const createRole = (desc: number): RuntimeValue => ({
+    const createRole = (desc: number): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
@@ -54,7 +54,7 @@ describe('TableArrayEditor - Sub-table move button disabled state', () => {
     });
 
     // Helper to create a person with roles
-    const createPerson = (id: number, roles: RuntimeValue[]): RuntimeValue => ({
+    const createPerson = (id: number, roles: TestValue[]): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
@@ -71,7 +71,7 @@ describe('TableArrayEditor - Sub-table move button disabled state', () => {
     // Create 2 persons:
     // - Person 1 has 2 roles (indices 0, 1 in flattened array)
     // - Person 2 has 2 roles (indices 2, 3 in flattened array)
-    const persons: RuntimeValue[] = [
+    const persons: TestValue[] = [
       createPerson(1, [createRole(10), createRole(11)]), // 2 roles
       createPerson(2, [createRole(20), createRole(21)]), // 2 roles
     ];

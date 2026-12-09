@@ -7,13 +7,13 @@ import type {
   Diff,
   EnumDeclaration,
   PathSegment,
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   TestIo,
   Typ,
 } from '../src/generated/catala_types';
 
-function rv(value: RuntimeValue['value']): RuntimeValue {
+function rv(value: TestValue['value']): TestValue {
   return { value, attrs: [] };
 }
 

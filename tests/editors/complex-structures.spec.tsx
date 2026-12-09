@@ -16,7 +16,7 @@ import type {
   Typ,
   StructDeclaration,
   EnumDeclaration,
-  RuntimeValue,
+  TestValue,
   ValueDef,
   Option,
 } from '../../src/generated/catala_types';
@@ -40,7 +40,7 @@ import {
 
 function renderTableArrayEditor(
   structType: StructDeclaration,
-  rows: RuntimeValue[],
+  rows: TestValue[],
   editable = true
 ): ReturnType<typeof render> {
   const elementType: Typ = { kind: 'TStruct', value: structType };
@@ -113,7 +113,7 @@ describe('Tier 1: Array within enum payload', () => {
     id: number,
     status: 'Pending' | 'Active',
     itemValues?: number[]
-  ): RuntimeValue => {
+  ): TestValue => {
     const statusValue =
       status === 'Pending'
         ? enumVal(statusEnumDecl, 'Pending')
@@ -191,17 +191,17 @@ describe('Tier 1: Sibling arrays in same struct', () => {
     ]),
   };
 
-  const createChild = (age: number): RuntimeValue =>
+  const createChild = (age: number): TestValue =>
     structVal(childStructDecl, new Map([['age', intVal(age)]]));
 
-  const createPet = (weight: number): RuntimeValue =>
+  const createPet = (weight: number): TestValue =>
     structVal(petStructDecl, new Map([['weight', intVal(weight)]]));
 
   const createPerson = (
     code: number,
     childAges: number[],
     petWeights: number[]
-  ): RuntimeValue =>
+  ): TestValue =>
     structVal(
       personStructDecl,
       new Map([
@@ -271,7 +271,7 @@ describe('Tier 1: Array of enums with struct payloads', () => {
     ]),
   };
 
-  const createInfo = (code: number, amountCents: number): RuntimeValue =>
+  const createInfo = (code: number, amountCents: number): TestValue =>
     structVal(
       infoStructDecl,
       new Map([
@@ -284,8 +284,8 @@ describe('Tier 1: Array of enums with struct payloads', () => {
     year: number,
     month: number,
     day: number,
-    events: RuntimeValue[]
-  ): RuntimeValue =>
+    events: TestValue[]
+  ): TestValue =>
     structVal(
       logStructDecl,
       new Map([
@@ -387,7 +387,7 @@ describe('Tier 2: Deeply nested structure (4 levels)', () => {
     ]),
   };
 
-  const createMember = (id: number, role: string): RuntimeValue =>
+  const createMember = (id: number, role: string): TestValue =>
     structVal(
       memberStructDecl,
       new Map([
@@ -396,7 +396,7 @@ describe('Tier 2: Deeply nested structure (4 levels)', () => {
       ])
     );
 
-  const createTeam = (teamId: number, members: RuntimeValue[]): RuntimeValue =>
+  const createTeam = (teamId: number, members: TestValue[]): TestValue =>
     structVal(
       teamStructDecl,
       new Map([
@@ -405,7 +405,7 @@ describe('Tier 2: Deeply nested structure (4 levels)', () => {
       ])
     );
 
-  const createDept = (deptId: number, teams: RuntimeValue[]): RuntimeValue =>
+  const createDept = (deptId: number, teams: TestValue[]): TestValue =>
     structVal(
       deptStructDecl,
       new Map([
@@ -414,10 +414,7 @@ describe('Tier 2: Deeply nested structure (4 levels)', () => {
       ])
     );
 
-  const createCompany = (
-    companyId: number,
-    depts: RuntimeValue[]
-  ): RuntimeValue =>
+  const createCompany = (companyId: number, depts: TestValue[]): TestValue =>
     structVal(
       companyStructDecl,
       new Map([
@@ -498,10 +495,10 @@ describe('Tier 2: Mixed primitive and complex fields', () => {
     ]),
   };
 
-  const createTag = (score: number): RuntimeValue =>
+  const createTag = (score: number): TestValue =>
     structVal(tagStructDecl, new Map([['score', intVal(score)]]));
 
-  const createMetadata = (version: number, active: boolean): RuntimeValue =>
+  const createMetadata = (version: number, active: boolean): TestValue =>
     structVal(
       metadataStructDecl,
       new Map([
@@ -513,10 +510,10 @@ describe('Tier 2: Mixed primitive and complex fields', () => {
   const createTask = (
     id: number,
     budgetCents: number,
-    priority: RuntimeValue,
+    priority: TestValue,
     tagScores: number[],
-    metadata: RuntimeValue
-  ): RuntimeValue =>
+    metadata: TestValue
+  ): TestValue =>
     structVal(
       taskStructDecl,
       new Map([

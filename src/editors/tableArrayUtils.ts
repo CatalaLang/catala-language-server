@@ -5,8 +5,8 @@
  */
 
 import type {
-  RuntimeValue,
-  RuntimeValueRaw,
+  TestValue,
+  TestValueRaw,
   Typ,
   PathSegment,
   Diff,
@@ -41,7 +41,7 @@ interface FlatColumn {
 interface SubArrayItem {
   parentRowIndex: number; // Index of the parent row in the main table
   itemIndex: number; // Index within the parent's array
-  value: RuntimeValue; // The array item value
+  value: TestValue; // The array item value
   isPhantom?: boolean; // True for actual-only diff items
 }
 
@@ -69,7 +69,7 @@ export interface TableSchema {
   /** Sub-arrays that should be rendered as separate sub-tables */
   subArrays: { label: string; fieldPath: string[]; arrayType: Typ }[];
   /** Extract cell value from a row */
-  getCellValue(row: RuntimeValue, column: FlatColumn): RuntimeValue | undefined;
+  getCellValue(row: TestValue, column: FlatColumn): TestValue | undefined;
 }
 
 /** Problem with a specific field that prevents table rendering */
@@ -94,10 +94,7 @@ function createStructSchema(structDecl: StructDeclaration): TableSchema {
     columns: atomicColumns,
     subArrays: arrayFields,
 
-    getCellValue(
-      row: RuntimeValue,
-      column: FlatColumn
-    ): RuntimeValue | undefined {
+    getCellValue(row: TestValue, column: FlatColumn): TestValue | undefined {
       if (row.value.kind !== 'Struct') return undefined;
       const structData = row.value.value[1];
       return getNestedValue(structData, column.fieldPath);
@@ -120,7 +117,7 @@ function createSimpleSchema(elementType: Typ): TableSchema {
     columns: [column],
     subArrays: [],
 
-    getCellValue(row: RuntimeValue, _column: FlatColumn): RuntimeValue {
+    getCellValue(row: TestValue, _column: FlatColumn): TestValue {
       return row; // Row IS the value
     },
   };
@@ -371,22 +368,22 @@ export function structIsFlattenable(structDecl: StructDeclaration): boolean {
 // ============================================================================
 
 /**
- * Deep clone a RuntimeValue, properly handling Map objects and nested structures.
+ * Deep clone a TestValue, properly handling Map objects and nested structures.
  *
- * @param value - The RuntimeValue to clone
- * @returns A deep copy of the RuntimeValue
+ * @param value - The TestValue to clone
+ * @returns A deep copy of the TestValue
  *
  * @example
  * const original = { value: { kind: 'Struct', value: [...] }, attrs: [...] };
  * const cloned = deepCloneRuntimeValue(original);
  * // cloned is a completely independent copy
  */
-function deepCloneRuntimeValue(value: RuntimeValue): RuntimeValue {
-  const cloneValue = (raw: RuntimeValueRaw): RuntimeValueRaw => {
+function deepCloneRuntimeValue(value: TestValue): TestValue {
+  const cloneValue = (raw: TestValueRaw): TestValueRaw => {
     switch (raw.kind) {
       case 'Struct': {
         const [structDecl, structData] = raw.value;
-        const clonedData = new Map<string, RuntimeValue>();
+        const clonedData = new Map<string, TestValue>();
         for (const [key, val] of structData.entries()) {
           clonedData.set(key, deepCloneRuntimeValue(val));
         }
@@ -430,18 +427,18 @@ function deepCloneRuntimeValue(value: RuntimeValue): RuntimeValue {
 }
 
 /**
- * Clone a RuntimeValue and assign a fresh UID attribute.
+ * Clone a TestValue and assign a fresh UID attribute.
  * Removes any existing UID attribute and generates a new one.
  *
- * @param original - The RuntimeValue to clone
- * @returns A cloned RuntimeValue with a new UID
+ * @param original - The TestValue to clone
+ * @returns A cloned TestValue with a new UID
  *
  * @example
  * const original = { value: { kind: 'Struct', ... }, attrs: [{ kind: 'Uid', value: 'old-id' }] };
  * const cloned = cloneWithNewUid(original);
  * // cloned.attrs contains a new Uid with a fresh UUID
  */
-export function cloneWithNewUid(original: RuntimeValue): RuntimeValue {
+export function cloneWithNewUid(original: TestValue): TestValue {
   const cloned = deepCloneRuntimeValue(original);
   cloned.attrs = [
     ...(cloned.attrs ?? []).filter((attr) => attr.kind !== 'Uid'),
@@ -455,11 +452,11 @@ export function cloneWithNewUid(original: RuntimeValue): RuntimeValue {
 // ============================================================================
 
 /**
- * Recursively ensure every Array item in a RuntimeValue tree has a Uid attr.
+ * Recursively ensure every Array item in a TestValue tree has a Uid attr.
  * Idempotent: items that already carry a Uid are left untouched.
  * Stamps items at all nesting depths (arrays inside structs, etc.).
  */
-export function ensureArrayUids(value: RuntimeValue): RuntimeValue {
+export function ensureArrayUids(value: TestValue): TestValue {
   const raw = value.value;
   switch (raw.kind) {
     case 'Array':
@@ -483,7 +480,7 @@ export function ensureArrayUids(value: RuntimeValue): RuntimeValue {
       };
     case 'Struct': {
       const [decl, data] = raw.value;
-      const newData = new Map<string, RuntimeValue>();
+      const newData = new Map<string, TestValue>();
       for (const [k, v] of data) {
         newData.set(k, ensureArrayUids(v));
       }
@@ -507,7 +504,7 @@ export function ensureArrayUids(value: RuntimeValue): RuntimeValue {
 // ============================================================================
 
 /**
- * Get the ArrayItemLabel attribute value from a RuntimeValue's attributes.
+ * Get the ArrayItemLabel attribute value from a TestValue's attributes.
  *
  * @param attrs - The attributes array to search
  * @returns The label string if found, undefined otherwise
@@ -556,9 +553,9 @@ export function setArrayItemLabel(
 // ============================================================================
 
 /**
- * Type guard: Check if a RuntimeValue is a Struct.
+ * Type guard: Check if a TestValue is a Struct.
  *
- * @param row - The RuntimeValue to check
+ * @param row - The TestValue to check
  * @returns True if the value is a Struct, false otherwise
  *
  * @example
@@ -567,12 +564,10 @@ export function setArrayItemLabel(
  *   const [structDecl, structData] = runtimeValue.value.value;
  * }
  */
-export function isStructRow(
-  row: RuntimeValue | undefined
-): row is RuntimeValue & {
+export function isStructRow(row: TestValue | undefined): row is TestValue & {
   value: {
     kind: 'Struct';
-    value: [StructDeclaration, Map<string, RuntimeValue>];
+    value: [StructDeclaration, Map<string, TestValue>];
   };
 } {
   return row?.value.kind === 'Struct';
@@ -664,7 +659,7 @@ function flattenStruct(
  *
  * @param structData - The struct's Map of field values
  * @param fieldPath - Array of field names representing the path
- * @returns The RuntimeValue at the path, or undefined if not found
+ * @returns The TestValue at the path, or undefined if not found
  *
  * @example
  * const structData = new Map([
@@ -677,9 +672,9 @@ function flattenStruct(
  * // => { value: { kind: 'String', value: 'Alice' } }
  */
 export function getNestedValue(
-  structData: Map<string, RuntimeValue>,
+  structData: Map<string, TestValue>,
   fieldPath: string[]
-): RuntimeValue | undefined {
+): TestValue | undefined {
   if (fieldPath.length === 0) return undefined;
 
   const [first, ...rest] = fieldPath;
@@ -703,7 +698,7 @@ export function getNestedValue(
  *
  * @param structData - The struct's Map of field values
  * @param fieldPath - Array of field names representing the path
- * @param newValue - The new RuntimeValue to set at the path
+ * @param newValue - The new TestValue to set at the path
  * @param structType - The struct declaration for type information
  * @returns A new Map with the updated value
  *
@@ -717,11 +712,11 @@ export function getNestedValue(
  * // Returns new Map with person.name updated to 'Bob'
  */
 export function setNestedValue(
-  structData: Map<string, RuntimeValue>,
+  structData: Map<string, TestValue>,
   fieldPath: string[],
-  newValue: RuntimeValue,
+  newValue: TestValue,
   structType: StructDeclaration
-): Map<string, RuntimeValue> {
+): Map<string, TestValue> {
   if (fieldPath.length === 0) return structData;
 
   const [first, ...rest] = fieldPath;
@@ -737,13 +732,13 @@ export function setNestedValue(
 
     if (fieldType?.kind === 'TStruct') {
       const nestedStructDecl = fieldType.value;
-      let currentNestedData: Map<string, RuntimeValue>;
+      let currentNestedData: Map<string, TestValue>;
 
       if (currentValue?.value.kind === 'Struct') {
         currentNestedData = currentValue.value.value[1];
       } else {
         // Initialize all fields of the nested struct with defaults
-        currentNestedData = new Map<string, RuntimeValue>();
+        currentNestedData = new Map<string, TestValue>();
         for (const [fieldName, fieldTyp] of nestedStructDecl.fields.entries()) {
           currentNestedData.set(fieldName, getDefaultValue(fieldTyp));
         }
@@ -775,11 +770,11 @@ export function setNestedValue(
  * 1. Item is already a Struct: updates the specific field
  * 2. Item is Unset/Invalid: constructs a full struct with all fields initialized
  *
- * @param item - The current RuntimeValue (may be undefined or Unset)
+ * @param item - The current TestValue (may be undefined or Unset)
  * @param structDecl - The struct declaration
  * @param fieldPath - Path to the field to update (empty array = replace entire item)
  * @param newValue - The new value to set
- * @returns Updated or newly constructed RuntimeValue
+ * @returns Updated or newly constructed TestValue
  *
  * @example
  * // Update existing struct
@@ -801,14 +796,14 @@ export function setNestedValue(
  * // Creates full struct with all fields initialized, name set to 'Bob'
  */
 export function updateOrConstructStruct(
-  item: RuntimeValue | undefined,
+  item: TestValue | undefined,
   structDecl: StructDeclaration,
   fieldPath: string[],
-  newValue: RuntimeValue
-): RuntimeValue {
+  newValue: TestValue
+): TestValue {
   // If fieldPath is empty, we're replacing the entire item, not updating a field
   if (fieldPath.length === 0) {
-    // newValue should be a complete RuntimeValue (not just the inner value)
+    // newValue should be a complete TestValue (not just the inner value)
     return {
       ...newValue,
       attrs: item?.attrs ?? newValue.attrs,
@@ -831,7 +826,7 @@ export function updateOrConstructStruct(
     };
   } else {
     // Unset/Invalid/etc. - construct a full struct with all fields initialized
-    const newItemMap = new Map<string, RuntimeValue>();
+    const newItemMap = new Map<string, TestValue>();
     for (const [fieldName, fieldType] of structDecl.fields.entries()) {
       newItemMap.set(fieldName, getDefaultValue(fieldType));
     }
@@ -889,7 +884,7 @@ export function updateOrConstructStruct(
  * // }]
  */
 export function computeSubArrays(
-  rows: RuntimeValue[],
+  rows: TestValue[],
   arrayFields: { label: string; fieldPath: string[]; arrayType: Typ }[],
   diffs: Diff[],
   currentPath: PathSegment[]
@@ -930,7 +925,7 @@ export function computeSubArrays(
           items.push({
             parentRowIndex,
             itemIndex: phantomIdx,
-            value: diff.actual as RuntimeValue,
+            value: diff.actual as TestValue,
             isPhantom: true,
           });
         }

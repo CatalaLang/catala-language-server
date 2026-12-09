@@ -20,7 +20,7 @@ import { TableArrayEditor } from '../../src/editors/TableArrayEditor';
 import { tryCreateTableSchema } from '../../src/editors/tableArrayUtils';
 import enMessages from '../../src/locales/en.json';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   EnumDeclaration,
   Typ,
@@ -97,12 +97,12 @@ describe('TableArrayEditor - Pill navigation highlighting', () => {
     const companyType: Typ = { kind: 'TStruct', value: companyStruct };
 
     // Helpers
-    const createMember = (id: number, role: string): RuntimeValue => ({
+    const createMember = (id: number, role: string): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
           memberStruct,
-          new Map<string, RuntimeValue>([
+          new Map<string, TestValue>([
             ['id', { value: { kind: 'Integer', value: id }, attrs: [] }],
             [
               'role',
@@ -117,15 +117,12 @@ describe('TableArrayEditor - Pill navigation highlighting', () => {
       attrs: [{ kind: 'Uid', value: `member-${id}` }],
     });
 
-    const createTeam = (
-      teamId: number,
-      members: RuntimeValue[]
-    ): RuntimeValue => ({
+    const createTeam = (teamId: number, members: TestValue[]): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
           teamStruct,
-          new Map<string, RuntimeValue>([
+          new Map<string, TestValue>([
             [
               'team_id',
               { value: { kind: 'Integer', value: teamId }, attrs: [] },
@@ -140,15 +137,12 @@ describe('TableArrayEditor - Pill navigation highlighting', () => {
       attrs: [{ kind: 'Uid', value: `team-${teamId}` }],
     });
 
-    const createDept = (
-      deptId: number,
-      teams: RuntimeValue[]
-    ): RuntimeValue => ({
+    const createDept = (deptId: number, teams: TestValue[]): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
           deptStruct,
-          new Map<string, RuntimeValue>([
+          new Map<string, TestValue>([
             [
               'dept_id',
               { value: { kind: 'Integer', value: deptId }, attrs: [] },
@@ -162,13 +156,13 @@ describe('TableArrayEditor - Pill navigation highlighting', () => {
 
     const createCompany = (
       companyId: number,
-      depts: RuntimeValue[]
-    ): RuntimeValue => ({
+      depts: TestValue[]
+    ): TestValue => ({
       value: {
         kind: 'Struct',
         value: [
           companyStruct,
-          new Map<string, RuntimeValue>([
+          new Map<string, TestValue>([
             [
               'company_id',
               { value: { kind: 'Integer', value: companyId }, attrs: [] },
@@ -197,7 +191,7 @@ describe('TableArrayEditor - Pill navigation highlighting', () => {
     //   └─ Department 11
     //        └─ Team 110
     //             └─ Member 1101 (Manager)
-    const companies: RuntimeValue[] = [
+    const companies: TestValue[] = [
       createCompany(1, [
         createDept(10, [
           createTeam(100, [

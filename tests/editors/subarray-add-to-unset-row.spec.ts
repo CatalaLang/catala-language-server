@@ -11,7 +11,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   Typ,
 } from '../../src/generated/catala_types';
@@ -40,7 +40,7 @@ describe('handleAddSubArrayItem with Unset parent row', () => {
 
   it('should add a sub-array item when parent row is Unset', () => {
     // Create an Unset parent row (this is the bug scenario)
-    const unsetRow: RuntimeValue = {
+    const unsetRow: TestValue = {
       value: { kind: 'Unset' },
       attrs: [{ kind: 'Uid', value: 'row-1' }],
     };
@@ -73,12 +73,11 @@ describe('handleAddSubArrayItem with Unset parent row', () => {
     expect(onValueChange).toHaveBeenCalled();
 
     // Verify the new value has the sub-array with one item
-    const newValue = onValueChange.mock.calls[0][0] as RuntimeValue;
+    const newValue = onValueChange.mock.calls[0][0] as TestValue;
     expect(newValue.value.kind).toBe('Array');
 
-    const newArray = (
-      newValue.value as { kind: 'Array'; value: RuntimeValue[] }
-    ).value;
+    const newArray = (newValue.value as { kind: 'Array'; value: TestValue[] })
+      .value;
     expect(newArray).toHaveLength(1);
 
     // The row should now be a Struct (constructed from defaults)
@@ -94,12 +93,12 @@ describe('handleAddSubArrayItem with Unset parent row', () => {
 
   it('should still work when parent row is already a Struct', () => {
     // Create a proper Struct parent row with empty sub-array
-    const structRow: RuntimeValue = {
+    const structRow: TestValue = {
       value: {
         kind: 'Struct',
         value: [
           parentStructDecl,
-          new Map<string, RuntimeValue>([
+          new Map<string, TestValue>([
             ['id', { value: { kind: 'Integer', value: 42 }, attrs: [] }],
             ['items', { value: { kind: 'Array', value: [] }, attrs: [] }],
           ]),
@@ -133,10 +132,9 @@ describe('handleAddSubArrayItem with Unset parent row', () => {
 
     expect(onValueChange).toHaveBeenCalled();
 
-    const newValue = onValueChange.mock.calls[0][0] as RuntimeValue;
-    const newArray = (
-      newValue.value as { kind: 'Array'; value: RuntimeValue[] }
-    ).value;
+    const newValue = onValueChange.mock.calls[0][0] as TestValue;
+    const newArray = (newValue.value as { kind: 'Array'; value: TestValue[] })
+      .value;
     const newRow = newArray[0];
 
     // The row should still be a Struct

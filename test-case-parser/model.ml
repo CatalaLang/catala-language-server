@@ -216,7 +216,7 @@ type Pos.attr += TestTitle of string
 type Pos.attr += ArrayItemLabel of string
 
 let rec get_value : type a.
-    Global.backend_lang -> decl_ctx -> (a, 'm) gexpr -> O.runtime_value =
+    Global.backend_lang -> decl_ctx -> (a, 'm) gexpr -> O.test_value =
  fun lang decl_ctx e ->
   let pos = Expr.pos e in
   let attrs =
@@ -304,11 +304,28 @@ let rec get_value : type a.
         ( get_enum lang decl_ctx name,
           (EnumConstructor.to_string cons, Some (get_value lang decl_ctx e)) )
     | EFatalError Impossible -> O.Unset
-    | EEmpty -> O.Empty
     | _ ->
       Message.error ~pos "This test value is not a literal: %a." Expr.format e
   in
   { O.value; attrs }
+
+(* For values Catala computed, which hold no blank. *)
+let rec runtime_value_of (v : O.test_value) : O.runtime_value =
+  let value : O.runtime_value_raw =
+    match v.value with
+    | Bool b -> Bool b
+    | Money m -> Money m
+    | Integer i -> Integer i
+    | Decimal d -> Decimal d
+    | Date d -> Date d
+    | Duration d -> Duration d
+    | Enum (d, (c, p)) -> Enum (d, (c, Option.map runtime_value_of p))
+    | Struct (d, fs) ->
+      Struct (d, List.map (fun (f, v) -> f, runtime_value_of v) fs)
+    | Array a -> Array (Array.map runtime_value_of a)
+    | Unset | NotOverridden -> invalid_arg "runtime_value_of: a blank"
+  in
+  { value; attrs = v.attrs }
 
 let get_source_position pos =
   {
@@ -442,7 +459,7 @@ let same_type_name ~recovered ~live =
   recovered = unknown_enum_name || last recovered = last live
 
 (* Does [v] still inhabit [t]? (recovery of drifted tests). *)
-let rec value_fits (t : O.typ) (v : O.runtime_value) : (unit, string) Result.t =
+let rec value_fits (t : O.typ) (v : O.test_value) : (unit, string) Result.t =
   let mismatch expected got =
     Error (Printf.sprintf ": expected %s, got %s" expected got)
   in
@@ -450,8 +467,6 @@ let rec value_fits (t : O.typ) (v : O.runtime_value) : (unit, string) Result.t =
   match t, v.O.value with
   (* Value-less, so nothing to check. *)
   | _, (O.Unset | O.NotOverridden) -> Ok ()
-  (* The empty default exists only in run results and diffs. *)
-  | _, O.Empty -> mismatch "a value" "empty"
   | O.TBool, O.Bool _
   | O.TInt, O.Integer _
   | O.TRat, O.Decimal _
@@ -555,7 +570,7 @@ and typ_name : O.typ -> string = function
   | O.TArray t -> "list of " ^ typ_name t
   | O.TArrow _ -> "function"
 
-and value_name : O.runtime_value_raw -> string = function
+and value_name : O.test_value_raw -> string = function
   | O.Bool _ -> "a boolean"
   | O.Money _ -> "money"
   | O.Integer _ -> "an integer"
@@ -567,7 +582,6 @@ and value_name : O.runtime_value_raw -> string = function
   | O.Array _ -> "a list"
   | O.Unset -> "no value"
   | O.NotOverridden -> "a default"
-  | O.Empty -> "empty"
 
 (* "Scope" or "Module.Scope". *)
 let parse_target (t : string) : string option * string =
@@ -643,8 +657,7 @@ let print_attrs ppf (attrs : O.attr_def list) =
   |> List.sort String.compare
   |> List.iter (Format.fprintf ppf "%s@\n")
 
-let rec print_catala_value ~(typ : O.typ option) ~lang ppf (v : O.runtime_value)
-    =
+let rec print_catala_value ~(typ : O.typ option) ~lang ppf (v : O.test_value) =
   let open Format in
   let strings = get_value_strings lang in
   print_attrs ppf v.attrs;
@@ -745,7 +758,6 @@ let rec print_catala_value ~(typ : O.typ option) ~lang ppf (v : O.runtime_value)
          ~pp_sep:(fun ppf () -> fprintf ppf ";@ ")
          (print_catala_value ~typ:None ~lang))
       (Array.to_seq vl)
-  | _, O.Empty -> pp_print_string ppf "impossible"
 
 let print_catala_value_opt ~lang ppf (t_in : O.test_io) =
   let typ = t_in.typ in
@@ -889,8 +901,8 @@ type path =
 
 type diff = {
   path : path list;
-  expected : (dcalc, typed) gexpr;
-  actual : (dcalc, typed) gexpr;
+  expected : (dcalc, typed) gexpr option;
+  actual : (dcalc, typed) gexpr option;
 }
 
 let pp_diff fmt { path; expected; actual } =
@@ -901,9 +913,12 @@ let pp_diff fmt { path; expected; actual } =
     | TupIdx i -> fprintf fmt "(%d)" i
     | EnumPayload c -> fprintf fmt "{%s}" c
   in
+  let pp_side =
+    pp_print_option ~none:(fun fmt () -> fprintf fmt "-") (Print.expr ())
+  in
   fprintf fmt "@[<v 2>Diff on %a:@ expected: %a@ actual: %a@]"
     (pp_print_list ~pp_sep:(fun fmt () -> fprintf fmt "→") pp_path)
-    path (Print.expr ()) expected (Print.expr ()) actual
+    path pp_side expected pp_side actual
 
 let rec compute_diff
     curr_rev_path
@@ -911,7 +926,7 @@ let rec compute_diff
     (actual_result : (dcalc, typed) gexpr) : diff list =
   let l, r = Mark.remove expected_result, Mark.remove actual_result in
   (* Infix operator to chain comparisons lexicographically. *)
-  let mk_diff ?path expected actual =
+  let mk_diff ?path ?expected ?actual () =
     {
       path =
         List.rev
@@ -922,22 +937,19 @@ let rec compute_diff
       actual;
     }
   in
-  let eempty : (dcalc, typed) gexpr =
-    Mark.add
-      (Typed { pos = Pos.void; ty = Mark.add Pos.void (TLit TUnit) })
-      EEmpty
-  in
   match l, r with
   | ELit l1, ELit l2 ->
     if Expr.compare_lit l1 l2 = 0 then []
-    else [mk_diff expected_result actual_result]
+    else [mk_diff ~expected:expected_result ~actual:actual_result ()]
   | EApp _, EApp _ -> assert false
   | EAppOp _, EAppOp _ -> assert false
   | EArray a1, EArray a2 ->
     let rec loop i = function
       | [], [] -> []
-      | [], h :: t -> mk_diff ~path:(ListIdx i) eempty h :: loop (succ i) ([], t)
-      | h :: t, [] -> mk_diff ~path:(ListIdx i) h eempty :: loop (succ i) (t, [])
+      | [], h :: t ->
+        mk_diff ~path:(ListIdx i) ~actual:h () :: loop (succ i) ([], t)
+      | h :: t, [] ->
+        mk_diff ~path:(ListIdx i) ~expected:h () :: loop (succ i) (t, [])
       | h :: t, h' :: t' ->
         compute_diff (ListIdx i :: curr_rev_path) h h' @ loop (succ i) (t, t')
     in
@@ -969,10 +981,10 @@ let rec compute_diff
       compute_diff
         (EnumPayload (EnumConstructor.to_string cons1) :: curr_rev_path)
         e1 e2
-    else [mk_diff expected_result actual_result]
+    else [mk_diff ~expected:expected_result ~actual:actual_result ()]
   | EPos p1, EPos p2 ->
     if Pos.compare p1 p2 = 0 then []
-    else [mk_diff expected_result actual_result]
+    else [mk_diff ~expected:expected_result ~actual:actual_result ()]
   | EEmpty, EEmpty -> []
   | EAssert _, EAssert _ -> assert false
   | EFatalError _, EFatalError _ -> assert false
@@ -1007,6 +1019,6 @@ let proj_diff get_value ({ path; expected; actual } : diff) : O.diff =
     | TupIdx i -> `TupleIndex i
     | EnumPayload c -> `EnumPayload c
   in
-  let expected = get_value expected in
-  let actual = get_value actual in
+  let expected = Option.map get_value expected in
+  let actual = Option.map get_value actual in
   { O.path = List.map proj_path path; expected; actual }

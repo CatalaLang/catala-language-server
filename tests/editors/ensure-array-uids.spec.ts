@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
   EnumDeclaration,
 } from '../../src/generated/catala_types';
@@ -8,7 +8,7 @@ import { ensureArrayUids } from '../../src/editors/tableArrayUtils';
 
 describe('ensureArrayUids', () => {
   it('stamps UIDs on array items that have none', () => {
-    const value: RuntimeValue = {
+    const value: TestValue = {
       value: {
         kind: 'Array',
         value: [
@@ -20,8 +20,7 @@ describe('ensureArrayUids', () => {
     };
 
     const result = ensureArrayUids(value);
-    const items = (result.value as { kind: 'Array'; value: RuntimeValue[] })
-      .value;
+    const items = (result.value as { kind: 'Array'; value: TestValue[] }).value;
 
     expect(items[0].attrs.some((a) => a.kind === 'Uid')).toBe(true);
     expect(items[1].attrs.some((a) => a.kind === 'Uid')).toBe(true);
@@ -31,7 +30,7 @@ describe('ensureArrayUids', () => {
   });
 
   it('leaves existing UIDs untouched (idempotent)', () => {
-    const value: RuntimeValue = {
+    const value: TestValue = {
       value: {
         kind: 'Array',
         value: [
@@ -45,15 +44,14 @@ describe('ensureArrayUids', () => {
     };
 
     const result = ensureArrayUids(value);
-    const items = (result.value as { kind: 'Array'; value: RuntimeValue[] })
-      .value;
+    const items = (result.value as { kind: 'Array'; value: TestValue[] }).value;
     const uid = items[0].attrs.find((a) => a.kind === 'Uid')?.value;
 
     expect(uid).toBe('existing-uid');
   });
 
   it('handles mixed array: stamps only items missing UIDs', () => {
-    const value: RuntimeValue = {
+    const value: TestValue = {
       value: {
         kind: 'Array',
         value: [
@@ -68,8 +66,7 @@ describe('ensureArrayUids', () => {
     };
 
     const result = ensureArrayUids(value);
-    const items = (result.value as { kind: 'Array'; value: RuntimeValue[] })
-      .value;
+    const items = (result.value as { kind: 'Array'; value: TestValue[] }).value;
 
     expect(items[0].attrs.find((a) => a.kind === 'Uid')?.value).toBe('keep-me');
     expect(items[1].attrs.some((a) => a.kind === 'Uid')).toBe(true);
@@ -81,7 +78,7 @@ describe('ensureArrayUids', () => {
       fields: new Map([['roles', { kind: 'TArray', value: { kind: 'TInt' } }]]),
     };
 
-    const value: RuntimeValue = {
+    const value: TestValue = {
       value: {
         kind: 'Struct',
         value: [
@@ -107,11 +104,11 @@ describe('ensureArrayUids', () => {
     const structData = (
       result.value as {
         kind: 'Struct';
-        value: [StructDeclaration, Map<string, RuntimeValue>];
+        value: [StructDeclaration, Map<string, TestValue>];
       }
     ).value[1];
     const rolesItems = (
-      structData.get('roles')!.value as { kind: 'Array'; value: RuntimeValue[] }
+      structData.get('roles')!.value as { kind: 'Array'; value: TestValue[] }
     ).value;
 
     expect(rolesItems[0].attrs.some((a) => a.kind === 'Uid')).toBe(true);
@@ -125,7 +122,7 @@ describe('ensureArrayUids', () => {
       ]),
     };
 
-    const value: RuntimeValue = {
+    const value: TestValue = {
       value: {
         kind: 'Enum',
         value: [
@@ -151,17 +148,16 @@ describe('ensureArrayUids', () => {
     const inner = (
       result.value as {
         kind: 'Enum';
-        value: [EnumDeclaration, [string, { value: RuntimeValue } | null]];
+        value: [EnumDeclaration, [string, { value: TestValue } | null]];
       }
     ).value[1][1]!.value;
-    const items = (inner.value as { kind: 'Array'; value: RuntimeValue[] })
-      .value;
+    const items = (inner.value as { kind: 'Array'; value: TestValue[] }).value;
 
     expect(items[0].attrs.some((a) => a.kind === 'Uid')).toBe(true);
   });
 
   it('is a no-op for primitive values', () => {
-    const value: RuntimeValue = {
+    const value: TestValue = {
       value: { kind: 'Integer', value: 7 },
       attrs: [],
     };
@@ -171,14 +167,13 @@ describe('ensureArrayUids', () => {
   });
 
   it('handles empty arrays without error', () => {
-    const value: RuntimeValue = {
+    const value: TestValue = {
       value: { kind: 'Array', value: [] },
       attrs: [],
     };
 
     const result = ensureArrayUids(value);
-    const items = (result.value as { kind: 'Array'; value: RuntimeValue[] })
-      .value;
+    const items = (result.value as { kind: 'Array'; value: TestValue[] }).value;
     expect(items).toHaveLength(0);
   });
 });

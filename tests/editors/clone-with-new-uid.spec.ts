@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import type {
-  RuntimeValue,
+  TestValue,
   StructDeclaration,
 } from '../../src/generated/catala_types';
 import { cloneWithNewUid } from '../../src/editors/tableArrayUtils';
 
 describe('cloneWithNewUid', () => {
   it('should regenerate UID at the top level', () => {
-    const original: RuntimeValue = {
+    const original: TestValue = {
       value: { kind: 'Integer', value: 42 },
       attrs: [{ kind: 'Uid', value: 'original-uid' }],
     };
@@ -33,7 +33,7 @@ describe('cloneWithNewUid', () => {
     };
 
     // Create a person with 2 roles, each role has its own UID
-    const original: RuntimeValue = {
+    const original: TestValue = {
       value: {
         kind: 'Struct',
         value: [
@@ -119,7 +119,7 @@ describe('cloneWithNewUid', () => {
       ]),
     };
 
-    const original: RuntimeValue = {
+    const original: TestValue = {
       value: {
         kind: 'Struct',
         value: [

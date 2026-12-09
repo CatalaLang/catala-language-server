@@ -3,8 +3,8 @@ import type React from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useState } from 'react';
 import type {
-  RuntimeValue,
-  RuntimeValueRaw,
+  TestValue,
+  TestValueRaw,
   Typ,
   ValueDef,
   PathSegment,
@@ -41,7 +41,7 @@ import {
 type ArrayEditorProps = {
   elementType: Typ;
   valueDef?: ValueDef;
-  onValueChange(newValue: RuntimeValue): void;
+  onValueChange(newValue: TestValue): void;
   editorHook?: (editor: ReactElement, path: PathSegment[]) => ReactElement;
   currentPath: PathSegment[];
   diffs: Diff[];
@@ -77,14 +77,6 @@ function hasNestedArrays(typ: Typ): boolean {
   assertUnreachable(typ);
 }
 
-/**
- * Checks if a runtime value represents an empty value
- * (aligned with AssertionValueEditor logic).
- */
-function isEmptyValue(value: RuntimeValue): boolean {
-  return value.value.kind === 'Empty';
-}
-
 export function ArrayEditor(props: ArrayEditorProps): ReactElement {
   const {
     elementType,
@@ -98,8 +90,8 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
   const currentArray =
     runtimeValue?.value.kind === 'Array' ? runtimeValue.value.value : [];
 
-  const updateParent = (newArray: RuntimeValue[]): void => {
-    const newValueRaw: RuntimeValueRaw = { kind: 'Array', value: newArray };
+  const updateParent = (newArray: TestValue[]): void => {
+    const newValueRaw: TestValueRaw = { kind: 'Array', value: newArray };
     onValueChange(createRuntimeValue(newValueRaw, runtimeValue));
   };
 
@@ -115,7 +107,7 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
     // Add a unique ID attribute when creating a new element
     // (this is required by React)
     // https://react.dev/learn/rendering-lists#keeping-list-items-in-order-with-key
-    const newElement: RuntimeValue = {
+    const newElement: TestValue = {
       ...newElementValue,
       attrs: [
         ...(newElementValue.attrs ?? []), // Preserve existing attrs if any
@@ -129,7 +121,7 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
     invalidateArrayDiffs();
   };
 
-  const handleUpdate = (index: number, updatedElement: RuntimeValue): void => {
+  const handleUpdate = (index: number, updatedElement: TestValue): void => {
     const newArray = [...currentArray];
     newArray[index] = updatedElement;
     updateParent(newArray);
@@ -354,8 +346,8 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
                   {!isVertical && labelInput}
                   {isPhantom &&
                   indexDiff &&
-                  isEmptyValue(indexDiff.expected) &&
-                  !isEmptyValue(indexDiff.actual) ? (
+                  indexDiff.expected === undefined &&
+                  indexDiff.actual !== undefined ? (
                     <>
                       <div className="empty-value-indicator expected">
                         <FormattedMessage
@@ -389,7 +381,7 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
                                 return;
                               }
                               const elementToInsert =
-                                indexDiff.actual as RuntimeValue;
+                                indexDiff.actual as TestValue;
                               const newArray = [...currentArray];
                               newArray.splice(index, 0, elementToInsert);
                               updateParent(newArray);
@@ -424,8 +416,8 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
                   ) : (
                     <>
                       {indexDiff &&
-                        isEmptyValue(indexDiff.actual) &&
-                        !isEmptyValue(indexDiff.expected) && (
+                        indexDiff.actual === undefined &&
+                        indexDiff.expected !== undefined && (
                           <>
                             <div className="empty-value-indicator actual">
                               <FormattedMessage
@@ -468,7 +460,7 @@ export function ArrayEditor(props: ArrayEditorProps): ReactElement {
                         <ValueEditor
                           testIO={{
                             typ: elementType,
-                            value: { value: item as RuntimeValue },
+                            value: { value: item as TestValue },
                           }}
                           onValueChange={(newItemTestIo) => {
                             if (newItemTestIo.value) {

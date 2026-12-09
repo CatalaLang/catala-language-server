@@ -74,6 +74,20 @@ type runtime_value_raw = [
   | Enum of (enum_declaration * (string * runtime_value option))
   | Struct of (struct_declaration * (string * runtime_value) list <json repr="object"> <ts repr="map">)
   | Array of runtime_value list <ocaml repr="array">
+] <ocaml repr="classic">
+
+(* A value as a test holds it: a runtime value, possibly with blanks the editor
+   tracks. Same JSON as [runtime_value] on the constructors they share. *)
+type test_value_raw = [
+  | Bool of bool
+  | Money of int (* Counted in cents *)
+  | Integer of int
+  | Decimal of float
+  | Date of date
+  | Duration of duration
+  | Enum of (enum_declaration * (string * test_value option))
+  | Struct of (struct_declaration * (string * test_value) list <json repr="object"> <ts repr="map">)
+  | Array of test_value list <ocaml repr="array">
   | Unset
     (* Regular input (is_context = false): "not yet provided".
        Must be filled by the user before running a test. Printed as
@@ -84,7 +98,6 @@ type runtime_value_raw = [
        scope-computed default". The variable is omitted from the JSON
        input sent to the runtime. This is the reset/clear action for
        context vars. Must never appear on non-context inputs. *)
-  | Empty (* for diffs *)
 ] <ocaml repr="classic">
 
 type attr_def = [
@@ -100,10 +113,15 @@ type runtime_value = {
   attrs: attr_def list;
 }
 
+type test_value = {
+  value: test_value_raw;
+  attrs: attr_def list;
+}
+
 (* Test data *)
 
 type value_def = {
-  value: runtime_value;
+  value: test_value;
   ?pos: source_position option;
 }
 
@@ -164,8 +182,9 @@ type path_segment = [
 
 type diff = {
   path: path_segment list;
-  expected: runtime_value;
-  actual: runtime_value;
+  (* Absent: a list row only the other side has. *)
+  ?expected: runtime_value option;
+  ?actual: runtime_value option;
 }
 
 (* Message exchange within extension (shell <-> webview) *)
