@@ -113,10 +113,14 @@ let rec results_in decl_ctx acc (ty : typ) =
    the call in the whole cycle leaves literals, which types do not let recurse.
 *)
 let calls_itself decl_ctx ~scope_inputs scope =
+  let scopes_in = List.fold_left (results_in decl_ctx) ScopeName.Set.empty in
+  let inputs s =
+    List.map (fun i -> i.typ) (Option.value ~default:[] (scope_inputs s))
+  in
   let next s =
     let results = (ScopeName.Map.find s decl_ctx.ctx_scopes).out_struct_name in
-    List.fold_left (results_in decl_ctx) ScopeName.Set.empty
-      (List.map (fun i -> i.typ) (Option.value ~default:[] (scope_inputs s))
+    scopes_in
+      (inputs s
       @ List.map snd
           (StructField.Map.bindings
              (StructName.Map.find results decl_ctx.ctx_structs)))
@@ -128,7 +132,8 @@ let calls_itself decl_ctx ~scope_inputs scope =
     | s :: todo ->
       reaches (ScopeName.Set.add s seen) (ScopeName.Set.elements (next s) @ todo)
   in
-  reaches ScopeName.Set.empty (ScopeName.Set.elements (next scope))
+  reaches ScopeName.Set.empty
+    (ScopeName.Set.elements (scopes_in (inputs scope)))
 
 let rec first f = function
   | [] -> Ok ()

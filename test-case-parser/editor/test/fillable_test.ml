@@ -63,6 +63,21 @@ let self_fn_out = struct_ "Self_fn" (fields ["g", fn])
 let self_int = scope "Self_int"
 let self_int_out = struct_ "Self_int" (fields ["y", int])
 
+(* [Holds]'s results hold those of [Takes_holds], which takes [Holds]'s: no
+   cycle for a call to [Holds], which does not describe its results. *)
+let takes_holds = scope "Takes_holds"
+let takes_holds_out = struct_ "Takes_holds" (fields ["y", int])
+let holds = scope "Holds"
+
+let holds_out =
+  struct_ "Holds" (fields ["g", fn; "t", t (TStruct (fst takes_holds_out))])
+
+(* The function is in a list of structs. *)
+let list_fn = scope "List_fn"
+
+let list_fn_out =
+  struct_ "List_fn" (fields ["l", t (TArray (t (TStruct (fst with_fn))))])
+
 let colour =
   ( EnumName.fresh [] (name "Colour"),
     List.fold_left
@@ -100,6 +115,9 @@ let decl_ctx =
           n_both_out;
           self_fn_out;
           self_int_out;
+          takes_holds_out;
+          holds_out;
+          list_fn_out;
         ];
     ctx_enums = EnumName.Map.singleton (fst colour) (snd colour);
     ctx_scopes =
@@ -117,6 +135,9 @@ let decl_ctx =
           n_both, info n_both_out;
           self_fn, info self_fn_out;
           self_int, info self_int_out;
+          takes_holds, info takes_holds_out;
+          holds, info holds_out;
+          list_fn, info list_fn_out;
         ];
   }
 
@@ -136,6 +157,9 @@ let scope_inputs s =
       n_both, [input "s" (t (TStruct (fst s_both_out)))];
       self_fn, [input "s" (t (TStruct (fst self_fn_out)))];
       self_int, [input "s" (t (TStruct (fst self_int_out)))];
+      takes_holds, [input "s" (t (TStruct (fst holds_out)))];
+      holds, [input "x" int];
+      list_fn, [input "x" int];
     ]
 
 let ( !! ) (n, _) = t (TStruct n)
@@ -215,6 +239,8 @@ let () =
           (* a call would hold another, without end *)
           self_fn_out, ("refused", "refused", "refused");
           self_int_out, ("literal", "literal", "literal");
+          holds_out, ("call", "refused", "refused");
+          list_fn_out, ("call", "refused", "refused");
           (* no scope's results: a literal, whose fields decide; an expected
              value is checked whole *)
           with_fn, ("literal", "literal", "refused");
