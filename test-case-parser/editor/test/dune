@@ -1,3 +1,3 @@
 (test
- (name fillable_test)
+ (name editor_test)
  (libraries editor catala.catala_utils catala.shared_ast tezt))
