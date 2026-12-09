@@ -2,14 +2,12 @@ import { spawn, type SpawnSyncReturns } from 'child_process';
 import type {
   Editor,
   ReadFailure,
-  ScopeDefList,
   TestGenerateResults,
   TestInputs,
 } from '../generated/catala_types';
 import {
   readReadFailure,
   readRecovery,
-  readScopeDefList,
   readTestList,
   readTestRun,
   writeTestInputs,
@@ -352,35 +350,6 @@ export async function runTestScope(
     const msg = `Schema error (catala LSP / extension version mismatch?): ${String(error)}`;
     window.showErrorMessage(msg);
     return { kind: 'Error', value: msg };
-  }
-}
-
-export async function getAvailableScopes(
-  filename: string
-): Promise<ScopeDefList> {
-  const execResult = await spawnBinary(catalaPath, [
-    'testcase',
-    'list-scopes',
-    filename,
-  ]);
-  if (!execResult.ok) {
-    logger.log(`Execution error in getAvailableScopes: ${execResult.stderr}`);
-    return [];
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(execResult.output);
-  } catch (error) {
-    logger.log(`JSON parse error in getAvailableScopes: ${error}`);
-    return [];
-  }
-  try {
-    return readScopeDefList(parsed);
-  } catch (error) {
-    logger.log(
-      `ATD read error in getAvailableScopes (catala LSP / extension version mismatch?): ${error}`
-    );
-    return [];
   }
 }
 

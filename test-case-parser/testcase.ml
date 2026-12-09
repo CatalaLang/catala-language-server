@@ -136,16 +136,6 @@ let cmd_write =
       $ Cli.Flags.Global.flags
       $ Cli.Flags.output)
 
-let cmd_list_scopes =
-  Cmd.v
-    Cmd.(
-      info "list-scopes"
-        ~doc:"List the scopes exposed of a module for a given Catala file.")
-    Term.(
-      const (fun a b -> Project.guarded (fun () -> Commands.list_scopes a b))
-      $ Cli.Flags.include_dirs
-      $ Cli.Flags.Global.options)
-
 let cmd_serialize_inputs =
   Cmd.v
     Cmd.(
@@ -172,7 +162,6 @@ let register () =
       cmd_rebuild;
       cmd_run;
       cmd_write;
-      cmd_list_scopes;
       cmd_serialize_inputs;
     ];
   (Driver.Plugin.register_attribute ~plugin:"testcase" ~path:["uid"]

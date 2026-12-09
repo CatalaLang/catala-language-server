@@ -19,7 +19,6 @@ import {
   runTestScope,
   parseTestFile,
   generate,
-  getAvailableScopes,
   runRebuiltTest,
   retargetBrokenTest,
 } from '../test-case-editor/testCaseCompilerInterop';
@@ -45,7 +44,7 @@ export async function testScopePicker(
   try {
     const ws = vscode.workspace.getWorkspaceFolder(document.uri);
     const wsPath = ws?.uri.fsPath;
-    const entries = (await vscode.commands.executeCommand(
+    const all_entries = (await vscode.commands.executeCommand(
       'catala.listTestableScopes',
       wsPath
     )) as { path: string; scopes: string[] }[];
@@ -55,7 +54,7 @@ export async function testScopePicker(
       alwaysShow: true,
     };
 
-    const scopeItems: vscode.QuickPickItem[] = entries.flatMap((e) =>
+    const scopeItems: vscode.QuickPickItem[] = all_entries.flatMap((e) =>
       e.scopes.map((scope) => ({
         label: scope,
         description: e.path,
@@ -90,14 +89,15 @@ export async function testScopePicker(
       });
       if (!fileUri?.[0]) return [];
       filename = fileUri[0].fsPath;
-
-      const scopes = await getAvailableScopes(filename);
-      const pickedScope = await vscode.window.showQuickPick(
-        scopes.map((s) => ({ label: s.name })),
-        {
-          placeHolder: `Select a scope in ${path.basename(filename)}`,
-        }
-      );
+      const file_scopes = all_entries.find((s) => s.path == filename)?.scopes;
+      const pickedScope = file_scopes
+        ? await vscode.window.showQuickPick(
+            file_scopes.map((s) => ({ label: s })),
+            {
+              placeHolder: `Select a scope in ${path.basename(filename)}`,
+            }
+          )
+        : undefined;
       if (!pickedScope) return [];
       scopeUnderTest = pickedScope.label;
     } else {

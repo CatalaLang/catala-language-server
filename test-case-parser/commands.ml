@@ -1035,37 +1035,6 @@ let run_test_cmd
 
 let print_scopes scopes = write_stdout J.write_scope_def_list scopes
 
-let list_scopes include_dirs options =
-  let path_to_build, include_dirs =
-    if include_dirs = [] then lookup_include_dirs options else ".", include_dirs
-  in
-  let prg, _ = read_program include_dirs path_to_build options in
-  let module_name =
-    match prg.program_module_name with
-    | None -> failwith "Expected a Catala module"
-    | Some (mn, _) -> mn
-  in
-  let modul = prg.program_root in
-  let filtered_scopes =
-    ScopeName.Map.filter_map
-      (fun _sn -> function
-        | { I.scope_visibility = Private; _ } -> None
-        | sc -> (
-          if Editor.inputs sc = [] then
-            (* We do not consider no-input scopes *)
-            None
-          else
-            try
-              Some
-                (get_scope_def ~editor:Editor.Test_editor prg sc
-                   ~tested_module:module_name)
-            with _ -> None))
-      modul.module_scopes
-    |> ScopeName.Map.bindings
-    |> List.map snd
-  in
-  print_scopes filtered_scopes
-
 let serialize_inputs (scope_input : Yojson.Safe.t option) =
   let scope_input =
     match scope_input with
