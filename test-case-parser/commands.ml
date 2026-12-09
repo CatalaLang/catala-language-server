@@ -682,23 +682,25 @@ let interpret_program dcalc_prg scope_name build_term_to_interp =
   Message.report_delayed_errors_if_any ();
   results, !failed_asserts
 
-(* A run's results, as the test's outputs typed by the output struct. *)
-let test_outputs_of dcalc_prg out_struct actual_results =
+(* A run's results, typed by the output struct. *)
+let test_outputs_of dcalc_prg out_struct actual_results : O.run_outputs =
   List.map
     (fun (field, value_expr) ->
       let pos = Some (get_source_position (Expr.pos value_expr)) in
       ( StructField.to_string field,
-        {
-          O.value =
-            Some
-              {
-                value = get_value dcalc_prg.lang dcalc_prg.decl_ctx value_expr;
-                pos;
-              };
-          typ =
-            get_typ dcalc_prg.lang dcalc_prg.decl_ctx
-              (StructField.Map.find field out_struct);
-        } ))
+        ({
+           value =
+             {
+               value =
+                 runtime_value_of
+                   (get_value dcalc_prg.lang dcalc_prg.decl_ctx value_expr);
+               pos;
+             };
+           typ =
+             get_typ dcalc_prg.lang dcalc_prg.decl_ctx
+               (StructField.Map.find field out_struct);
+         }
+          : O.run_output) ))
     actual_results
 
 let rec convert_to_json_input ({ value; _ } : O.test_value) : Yojson.Safe.t =
@@ -741,7 +743,8 @@ let run_with_inputs
   let desugared_prg, _naming_ctx, scope_name, dcalc_prg =
     retrieve_program include_dirs options tested_scope_name
   in
-  let test =
+  (* For its refusals: what the editors cannot represent. *)
+  let (_ : O.test) =
     get_scope_test desugared_prg "<abstract>" scope_name
       ~tested_module:(Some (ModuleName.fresh ("abstract", Pos.void)))
   in
@@ -807,14 +810,16 @@ let run_with_inputs
   in
   let test_outputs = test_outputs_of dcalc_prg out_struct actual_results in
   let assert_failures = not (failed_asserts = []) in
-  let test = O.{ test with test_outputs } in
-  write_stdout J.write_test_run O.{ test; assert_failures; diffs = [] }
+  write_stdout J.write_test_run O.{ test_outputs; assert_failures; diffs = [] }
 
 let run_test include_dirs options testing_scope =
   let desugared_prg, naming_ctx, testing_scope_name, dcalc_prg =
     retrieve_program include_dirs options testing_scope
   in
-  let test = get_catala_test (desugared_prg, naming_ctx) testing_scope_name in
+  (* For its refusals: a test the editor could not read. *)
+  let (_ : O.test) =
+    get_catala_test (desugared_prg, naming_ctx) testing_scope_name
+  in
   let build_term program_fun =
     let _args, program_expr =
       match program_fun with
@@ -839,7 +844,6 @@ let run_test include_dirs options testing_scope =
     | _ -> assert false
   in
   let test_outputs = test_outputs_of dcalc_prg out_struct actual_results in
-  let test = O.{ test with test_outputs } in
   let expected_results =
     retrieve_assertions_values dcalc_prg testing_scope_name
   in
@@ -850,7 +854,7 @@ let run_test include_dirs options testing_scope =
               runtime_value_of (get_value dcalc_prg.lang dcalc_prg.decl_ctx e)))
   in
   let assert_failures = not (failed_asserts = []) in
-  let test_run = { O.test; O.assert_failures; O.diffs } in
+  let test_run : O.test_run = { test_outputs; assert_failures; diffs } in
   write_stdout J.write_test_run test_run
 
 let clerk_exe () =

@@ -118,6 +118,19 @@ type test_value = {
   attrs: attr_def list;
 }
 
+(* A run's results: what Catala computed for each output. *)
+type run_value_def = {
+  value: runtime_value;
+  ?pos: source_position option;
+}
+
+type run_output = {
+  typ: typ;
+  value: run_value_def;
+}
+
+type run_outputs = (string * run_output) list <json repr="object"> <ts repr="map">
+
 (* Test data *)
 
 type value_def = {
@@ -161,7 +174,7 @@ type listed_test = {
 }
 
 type test_run = {
-  test: test;
+  test_outputs: run_outputs;
   assert_failures: bool;
   diffs: diff list;
 }
@@ -299,7 +312,7 @@ type scope_candidate = {
 }
 
 type test_run_output = { (* do we need that type at all when the difference with `test_run` is minimal? *)
-  test_outputs: test_outputs;
+  test_outputs: run_outputs;
   assert_failures: bool;
   diffs: diff list;
 }

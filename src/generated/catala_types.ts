@@ -116,6 +116,18 @@ export type TestValue = {
   attrs: AttrDef[];
 }
 
+export type RunValueDef = {
+  value: RuntimeValue;
+  pos?: SourcePosition;
+}
+
+export type RunOutput = {
+  typ: Typ;
+  value: RunValueDef;
+}
+
+export type RunOutputs = Map<string, RunOutput>
+
 export type ValueDef = {
   value: TestValue;
   pos?: SourcePosition;
@@ -148,7 +160,7 @@ export type ListedTest = {
 }
 
 export type TestRun = {
-  test: Test;
+  test_outputs: RunOutputs;
   assert_failures: boolean;
   diffs: Diff[];
 }
@@ -264,7 +276,7 @@ export type ScopeCandidate = {
 }
 
 export type TestRunOutput = {
-  test_outputs: TestOutputs;
+  test_outputs: RunOutputs;
   assert_failures: boolean;
   diffs: Diff[];
 }
@@ -812,6 +824,42 @@ export function readTestValue(x: any, context: any = x): TestValue {
   };
 }
 
+export function writeRunValueDef(x: RunValueDef, context: any = x): any {
+  return {
+    'value': _atd_write_required_field('RunValueDef', 'value', writeRuntimeValue, x.value, x),
+    'pos': _atd_write_optional_field(writeSourcePosition, x.pos, x),
+  };
+}
+
+export function readRunValueDef(x: any, context: any = x): RunValueDef {
+  return {
+    value: _atd_read_required_field('RunValueDef', 'value', readRuntimeValue, x['value'], x),
+    pos: _atd_read_optional_field(readSourcePosition, x['pos'], x),
+  };
+}
+
+export function writeRunOutput(x: RunOutput, context: any = x): any {
+  return {
+    'typ': _atd_write_required_field('RunOutput', 'typ', writeTyp, x.typ, x),
+    'value': _atd_write_required_field('RunOutput', 'value', writeRunValueDef, x.value, x),
+  };
+}
+
+export function readRunOutput(x: any, context: any = x): RunOutput {
+  return {
+    typ: _atd_read_required_field('RunOutput', 'typ', readTyp, x['typ'], x),
+    value: _atd_read_required_field('RunOutput', 'value', readRunValueDef, x['value'], x),
+  };
+}
+
+export function writeRunOutputs(x: RunOutputs, context: any = x): any {
+  return _atd_write_assoc_map_to_object(writeRunOutput)(x, context);
+}
+
+export function readRunOutputs(x: any, context: any = x): RunOutputs {
+  return _atd_read_assoc_object_into_map(readRunOutput)(x, context);
+}
+
 export function writeValueDef(x: ValueDef, context: any = x): any {
   return {
     'value': _atd_write_required_field('ValueDef', 'value', writeTestValue, x.value, x),
@@ -900,7 +948,7 @@ export function readListedTest(x: any, context: any = x): ListedTest {
 
 export function writeTestRun(x: TestRun, context: any = x): any {
   return {
-    'test': _atd_write_required_field('TestRun', 'test', writeTest, x.test, x),
+    'test_outputs': _atd_write_required_field('TestRun', 'test_outputs', writeRunOutputs, x.test_outputs, x),
     'assert_failures': _atd_write_required_field('TestRun', 'assert_failures', _atd_write_bool, x.assert_failures, x),
     'diffs': _atd_write_required_field('TestRun', 'diffs', _atd_write_array(writeDiff), x.diffs, x),
   };
@@ -908,7 +956,7 @@ export function writeTestRun(x: TestRun, context: any = x): any {
 
 export function readTestRun(x: any, context: any = x): TestRun {
   return {
-    test: _atd_read_required_field('TestRun', 'test', readTest, x['test'], x),
+    test_outputs: _atd_read_required_field('TestRun', 'test_outputs', readRunOutputs, x['test_outputs'], x),
     assert_failures: _atd_read_required_field('TestRun', 'assert_failures', _atd_read_bool, x['assert_failures'], x),
     diffs: _atd_read_required_field('TestRun', 'diffs', _atd_read_array(readDiff), x['diffs'], x),
   };
@@ -1326,7 +1374,7 @@ export function readScopeCandidate(x: any, context: any = x): ScopeCandidate {
 
 export function writeTestRunOutput(x: TestRunOutput, context: any = x): any {
   return {
-    'test_outputs': _atd_write_required_field('TestRunOutput', 'test_outputs', writeTestOutputs, x.test_outputs, x),
+    'test_outputs': _atd_write_required_field('TestRunOutput', 'test_outputs', writeRunOutputs, x.test_outputs, x),
     'assert_failures': _atd_write_required_field('TestRunOutput', 'assert_failures', _atd_write_bool, x.assert_failures, x),
     'diffs': _atd_write_required_field('TestRunOutput', 'diffs', _atd_write_array(writeDiff), x.diffs, x),
   };
@@ -1334,7 +1382,7 @@ export function writeTestRunOutput(x: TestRunOutput, context: any = x): any {
 
 export function readTestRunOutput(x: any, context: any = x): TestRunOutput {
   return {
-    test_outputs: _atd_read_required_field('TestRunOutput', 'test_outputs', readTestOutputs, x['test_outputs'], x),
+    test_outputs: _atd_read_required_field('TestRunOutput', 'test_outputs', readRunOutputs, x['test_outputs'], x),
     assert_failures: _atd_read_required_field('TestRunOutput', 'assert_failures', _atd_read_bool, x['assert_failures'], x),
     diffs: _atd_read_required_field('TestRunOutput', 'diffs', _atd_read_array(readDiff), x['diffs'], x),
   };

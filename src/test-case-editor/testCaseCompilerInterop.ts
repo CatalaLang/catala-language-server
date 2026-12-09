@@ -200,11 +200,9 @@ export async function runRebuiltTest(
     return runFailed(result.ok ? 'The test could not be run.' : result.stderr);
   }
   try {
-    const {
-      test: { test_outputs },
-      assert_failures,
-      diffs,
-    } = readTestRun(JSON.parse(output));
+    const { test_outputs, assert_failures, diffs } = readTestRun(
+      JSON.parse(output)
+    );
     return { kind: 'Ok', value: { test_outputs, assert_failures, diffs } };
   } catch (error) {
     return runFailed(String(error));
@@ -332,11 +330,7 @@ export async function runTestScope(
     return { kind: 'Error', value: msg };
   }
   try {
-    const {
-      test: { test_outputs },
-      assert_failures,
-      diffs,
-    } = readTestRun(parsed);
+    const { test_outputs, assert_failures, diffs } = readTestRun(parsed);
     return {
       kind: 'Ok',
       value: {
