@@ -137,7 +137,7 @@ export default function TestEditor(props: Props): ReactElement {
                 ? intl.formatMessage({
                     id: 'testEditor.titleIsScopeName',
                     defaultMessage:
-                      "Le titre du test et le nom du champ d'application testé sont identiques : il est conseillé de renommer ce test",
+                      'The test title and the name of the tested scope are identical: renaming this test is recommended',
                   })
                 : undefined
             }
