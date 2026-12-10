@@ -303,7 +303,7 @@ let lookup_document_symbols file =
     jt.pos_map []
 
 let lookup_lenses file =
-  let*? { jump_table = (lazy jt); _ } = file.last_valid_result in
+  let*? { jump_table = (lazy jt); desugared; _ } = file.last_valid_result in
   (* we consider only the including file's document id if the document is
      included. *)
   let main_doc_id =
@@ -366,7 +366,10 @@ let lookup_lenses file =
                   (fun _scope_var v -> is_output_or_context_var v)
                   scope_sig
               then mk_no_input_lens scope_decl_name (range_of_pos p) @ acc
-              else mk_input_lens scope_decl_name (range_of_pos p) @ acc
+              else if
+                Entrypoints.editor_can_fill `RunWith desugared scope_decl_name
+              then mk_input_lens scope_decl_name (range_of_pos p) @ acc
+              else acc
             | _ -> acc)
           vl acc)
       jt.pos_map []

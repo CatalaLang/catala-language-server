@@ -1,0 +1,4 @@
+(library
+ (package catala-lsp)
+ (name editor)
+ (libraries catala.catala_utils catala.shared_ast catala.desugared))

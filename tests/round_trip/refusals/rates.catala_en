@@ -1,0 +1,23 @@
+> Module Rates
+
+```catala-metadata
+declaration scope Rated:
+  input x content integer
+  context rate content integer depends on n content integer
+  output y content integer
+
+declaration scope UsesRated:
+  input r content Rated
+  output z content integer
+
+declaration double content integer depends on n content integer equals n * 2
+```
+
+```catala
+scope Rated:
+  definition rate of n equals n
+  definition y equals rate of x
+
+scope UsesRated:
+  definition z equals r.y
+```

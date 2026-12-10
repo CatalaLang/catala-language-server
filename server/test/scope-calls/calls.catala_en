@@ -1,0 +1,82 @@
+> Module Calls
+> Using Month
+> Using Forms
+
+```catala-metadata
+declaration scope Uses:
+  input period content Month.OneMonth
+  input on content date
+  context shift content duration
+  output in_period content boolean
+
+declaration scope Plain:
+  input x content integer
+  context k content integer
+  output y content integer
+
+declaration scope Apply:
+  input f content integer depends on x content integer
+  output y content integer
+
+declaration scope T_none:
+  input s content Forms.S_none
+  output z content integer
+
+declaration scope T_in_fn:
+  input s content Forms.S_in_fn
+  output z content integer
+
+declaration scope T_out_fn:
+  input s content Forms.S_out_fn
+  output z content integer
+
+declaration scope T_both:
+  input s content Forms.S_both
+  output z content integer
+
+declaration scope T_ctx_fn:
+  input s content Forms.S_ctx_fn
+  output z content decimal
+
+declaration scope Gives_none:
+  input x content integer
+  output s content Forms.S_none
+
+declaration scope Gives_out_fn:
+  input x content integer
+  output s content Forms.S_out_fn
+```
+
+```catala
+scope Uses:
+  definition shift equals 0 day
+  definition in_period equals period.includes of (on + shift)
+
+scope Plain:
+  definition k equals 1
+  definition y equals x + k
+
+scope Apply:
+  definition y equals f of 1
+
+scope T_none:
+  definition z equals s.y
+
+scope T_in_fn:
+  definition z equals s.y
+
+scope T_out_fn:
+  definition z equals s.g of 1
+
+scope T_both:
+  definition z equals s.g of 1
+
+scope T_ctx_fn:
+  definition z equals s.y
+
+scope Gives_none:
+  definition s equals output of Forms.S_none with { -- x: x }
+
+scope Gives_out_fn:
+  definition s equals output of Forms.S_out_fn with { -- x: x }
+```

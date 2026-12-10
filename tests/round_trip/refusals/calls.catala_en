@@ -1,0 +1,43 @@
+> Module Calls
+
+```catala-metadata
+declaration scope Sub:
+  input x content integer
+  context k content integer
+  output y content integer
+  output plus content integer depends on n content integer
+
+declaration scope Uses:
+  input s content Sub
+  output z content integer
+
+declaration scope Plain:
+  output y content integer
+
+declaration scope UsesPlain:
+  input p content Plain
+  output z content integer
+
+declaration scope Gives:
+  input x content integer
+  output s content Sub
+```
+
+```catala
+scope Sub:
+  definition k equals 1
+  definition y equals x + k
+  definition plus of n equals n + k
+
+scope Plain:
+  definition y equals 1
+
+scope UsesPlain:
+  definition z equals p.y
+
+scope Uses:
+  definition z equals s.y
+
+scope Gives:
+  definition s equals output of Sub with { -- x: x }
+```

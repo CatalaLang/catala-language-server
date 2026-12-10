@@ -36,6 +36,17 @@ let enforce_module =
     & info ["enforce-module"]
         ~doc:"Ensure that the tested scope is part of a Catala module.")
 
+let editor =
+  Arg.(
+    value
+    & opt
+        (enum ["test", Editor.Test_editor; "run-with", Editor.Run_with])
+        Editor.Test_editor
+    & info ["editor"] ~docv:"EDITOR"
+        ~doc:
+          "The editor the test is for: $(b,test) writes the inputs as Catala, \
+           $(b,run-with) passes them as JSON, which cannot hold a scope call.")
+
 let cmd_generate =
   Cmd.v
     Cmd.(
@@ -44,14 +55,15 @@ let cmd_generate =
           "Generate the test structure from the given scope in the given \
            program, and print it to stdout in JSON.")
     Term.(
-      const (fun a b c d e ->
+      const (fun a b c d e f ->
           Project.guarded (fun () ->
-              Commands.generate_cmd ?testing_scope:None a b c d e))
+              Commands.generate_cmd ?testing_scope:None a b c d e f))
       $ Cli.Flags.ex_scope
       $ Cli.Flags.include_dirs
       $ Cli.Flags.Global.options
       $ with_defaults
-      $ enforce_module)
+      $ enforce_module
+      $ editor)
 
 let cmd_read =
   Cmd.v
@@ -124,16 +136,6 @@ let cmd_write =
       $ Cli.Flags.Global.flags
       $ Cli.Flags.output)
 
-let cmd_list_scopes =
-  Cmd.v
-    Cmd.(
-      info "list-scopes"
-        ~doc:"List the scopes exposed of a module for a given Catala file.")
-    Term.(
-      const (fun a b -> Project.guarded (fun () -> Commands.list_scopes a b))
-      $ Cli.Flags.include_dirs
-      $ Cli.Flags.Global.options)
-
 let cmd_serialize_inputs =
   Cmd.v
     Cmd.(
@@ -160,7 +162,6 @@ let register () =
       cmd_rebuild;
       cmd_run;
       cmd_write;
-      cmd_list_scopes;
       cmd_serialize_inputs;
     ];
   (Driver.Plugin.register_attribute ~plugin:"testcase" ~path:["uid"]
@@ -169,20 +170,20 @@ let register () =
      | _ -> false)
   @@ fun ~pos:_ value ->
   match value with
-  | Shared_ast.String (s, _pos) -> Some (Model.Uid s)
+  | Shared_ast.String (s, _pos) -> Some (Editor.Uid s)
   | _ -> failwith "unexpected UID value");
   (Driver.Plugin.register_attribute ~plugin:"testcase" ~path:["testui"]
      ~contexts:(function
      | Desugared.Name_resolution.ScopeDecl -> true
      | _ -> false)
-  @@ fun ~pos:_ value -> match value with _ -> Some Model.TestUi);
+  @@ fun ~pos:_ value -> match value with _ -> Some Editor.TestUi);
   (Driver.Plugin.register_attribute ~plugin:"testcase"
      ~path:["test_description"] ~contexts:(function
      | Desugared.Name_resolution.ScopeDecl -> true
      | _ -> false)
   @@ fun ~pos:_ value ->
   match value with
-  | Shared_ast.String (s, _pos) -> Some (Model.TestDescription s)
+  | Shared_ast.String (s, _pos) -> Some (Editor.TestDescription s)
   | _ -> failwith "unexpected test description");
   (Driver.Plugin.register_attribute ~plugin:"testcase" ~path:["test_title"]
      ~contexts:(function
@@ -190,7 +191,7 @@ let register () =
      | _ -> false)
   @@ fun ~pos:_ value ->
   match value with
-  | Shared_ast.String (s, _pos) -> Some (Model.TestTitle s)
+  | Shared_ast.String (s, _pos) -> Some (Editor.TestTitle s)
   | _ -> failwith "unexpected test title");
   Driver.Plugin.register_attribute ~plugin:"testcase" ~path:["array_item_label"]
     ~contexts:(function
@@ -198,7 +199,7 @@ let register () =
     | _ -> false)
   @@ fun ~pos:_ value ->
   match value with
-  | Shared_ast.String (s, _pos) -> Some (Model.ArrayItemLabel s)
+  | Shared_ast.String (s, _pos) -> Some (Editor.ArrayItemLabel s)
   | _ -> failwith "unexpected array item label"
 
 let () = register ()

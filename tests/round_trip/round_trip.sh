@@ -2,6 +2,9 @@
 
 cd "$(dirname "$0")"
 
+# Output is grepped; the CI image sets CATALA_COLOR=always.
+export CATALA_COLOR=never
+
 # --update-reference rewrites the reference_* files from the current writer.
 update_reference=0
 [ "${1:-}" = --update-reference ] && update_reference=1
@@ -18,22 +21,6 @@ function cleanup(){
     rm -f written_*.catala_en written2_*.catala_en
     rm -f dup_assert.catala_en unqual.catala_en
     rm -f tint_inputs.json
-
-# ── a test that does not name its module ────────────────────────────────────
-# Only a hand edit unqualifies the tested scope; guessing a module would
-# rebuild against the wrong one. Refused with a reason, never a bare crash.
-sed 's/scope Optionals\.Grant/scope Grant/' test_optionals.catala_en > unqual.catala_en
-out=$(catala testcase partial-read unqual.catala_en 2>&1)
-n=$(echo "$out" | grep -o '"testing_scope"' | wc -l)
-[ "$n" = 0 ] || { echo "FAIL: partial read kept $n unqualified tests"; exit 1; }
-echo "$out" | grep -q "does not say which module" \
-    || { echo "FAIL: the refusal does not explain the missing module"; exit 1; }
-if catala testcase rebuild unqual.catala_en >/dev/null 2>&1; then
-    echo "FAIL: rebuild accepted a test that does not name its module"; exit 1
-fi
-catala testcase rebuild unqual.catala_en 2>&1 | grep -q "does not say which module" \
-    || { echo "FAIL: the rebuild refusal does not explain the missing module"; exit 1; }
-rm -f unqual.catala_en
     rm -rf _build
     rm -rf "$notes_scratch"
 }
@@ -131,6 +118,22 @@ sed 's/calc\.base equals \$1000\.00/calc.base equals $1234.00/' test_optionals.c
     | grep -q '123400' \
     || { echo "FAIL: the rebuild did not read the buffer on stdin"; exit 1; }
 
+# ── a test that does not name its module ────────────────────────────────────
+# Only a hand edit unqualifies the tested scope; guessing a module would
+# rebuild against the wrong one. Refused with a reason, never a bare crash.
+sed 's/scope Optionals\.Grant/scope Grant/' test_optionals.catala_en > unqual.catala_en
+out=$(catala testcase partial-read unqual.catala_en 2>&1)
+n=$(echo "$out" | grep -o '"testing_scope"' | wc -l)
+[ "$n" = 0 ] || { echo "FAIL: partial read kept $n unqualified tests"; exit 1; }
+echo "$out" | grep -q "does not say which module" \
+    || { echo "FAIL: the refusal does not explain the missing module"; exit 1; }
+if catala testcase rebuild unqual.catala_en >/dev/null 2>&1; then
+    echo "FAIL: rebuild accepted a test that does not name its module"; exit 1
+fi
+catala testcase rebuild unqual.catala_en 2>&1 | grep -q "does not say which module" \
+    || { echo "FAIL: the rebuild refusal does not explain the missing module"; exit 1; }
+rm -f unqual.catala_en
+
 # ── refusals and drifts that must be answers, not crashes ──────────────────
 ref_scratch=$(mktemp -d)
 cp refusals/* "$ref_scratch"/
@@ -143,8 +146,36 @@ refuses() { # command file expected-text
 }
 refuses partial-read test_flags.catala_en 'rule'
 refuses read test_local.catala_en 'names no module'
-refuses list-scopes fn.catala_en 'function type'
 refuses partial-read test_lists.catala_en 'mixing'
+# a context variable set in a call is kept, and left out when not overridden
+written=$(cd "$ref_scratch" && catala testcase read test_calls.catala_en | catala testcase write -l en)
+echo "$written" | grep -q -- '-- k: 2' \
+    || { echo "FAIL: a call's context variable was not written back: $written"; exit 1; }
+# an output whose results hold a function is left without assertion
+out=$(cd "$ref_scratch" && catala testcase generate calls.catala_en --scope Gives 2>&1)
+echo "$out" | grep -q '"outputs":{}' \
+    || { echo "FAIL: Gives's output s should be left without assertion: $out"; exit 1; }
+# a plain input missing from a call reads as unset (Catala rejects it only at dcalc)
+sed 's/{ -- x: 1 -- k: 2 }/{ -- k: 2 }/' "$ref_scratch/test_calls.catala_en" > "$ref_scratch/test_call_missing.catala_en"
+written=$(cd "$ref_scratch" && catala testcase read test_call_missing.catala_en | catala testcase write -l en)
+echo "$written" | grep -q -- '-- x: impossible' \
+    || { echo "FAIL: a call's missing input was not read as unset: $written"; exit 1; }
+# a literal where the test editor now writes a call (Plain takes nothing) does
+# not fit: read refuses, the recovery view gets the rest
+out=$(cd "$ref_scratch" && catala testcase read test_plain_results.catala_en 2>&1)
+echo "$out" | grep -qF 'in.p: expected a call to Calls.Plain (`output of Calls.Plain with { ... }`), found a literal of its results; write it as a call' \
+    || { echo "FAIL: a literal of callable results should not fit: $out"; exit 1; }
+# a call may override a function context variable (with a named function, as
+# Catala has no lambda), which the editor cannot show: read refuses at the value
+refuses read test_rate_override.catala_en 'not a literal: Rates.double'
+# drift: an input added to a called scope is a new field of the call
+sed -i 's/  input x content integer/  input x content integer\n  input x2 content integer/' "$ref_scratch/calls.catala_en"
+( cd "$ref_scratch" && clerk start >/dev/null 2>&1 )
+( cd "$ref_scratch" && catala testcase rebuild test_calls.catala_en 2>/dev/null ) \
+  | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const t=(Array.isArray(d)?d[1]:d).tests[0];
+      const by={};for(const c of t.outcomes){by[c.path.map((p)=>p[1]).join(".")]=Array.isArray(c.outcome)?c.outcome[0]:c.outcome;}
+      if(by["s"]!=="Partial"||by["s.x2"]!=="WasUnset"){console.error("FAIL: an input added to a called scope: "+JSON.stringify(by));process.exit(1);}' \
+  || exit 1
 # the writer on values that do not fit: a refusal, and a dropped override
 json=$(cd "$ref_scratch" && catala testcase read test_moods.catala_en)
 bad=$(echo "$json" | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));d[0].test_inputs.shade.value.value.value[1][1][0]="Purple";process.stdout.write(JSON.stringify(d))')
@@ -171,6 +202,77 @@ printf '```catala\nscope Broken:\n  definition\n```\n' > "$ref_scratch/test_mood
 ( cd "$ref_scratch" && catala testcase rebuild test_moods.catala_en 2>/dev/null ) | grep -q 'WorkingCopyUnreadable' \
   || { echo "FAIL: an unreadable working copy was ignored without a note"; exit 1; }
 rm -rf "$ref_scratch"
+
+# ── a scope's results: a call, a literal, or refused ────────────────────────
+# Editor.representation as each editor sees it, in forms.catala_en: T_x takes
+# the results of S_x, Gives_x gives them; an output it cannot expect is absent.
+form() { # editor scope
+    catala testcase generate forms.catala_en --scope "$2" --editor "$1" 2>/dev/null \
+    | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));const s=(Array.isArray(d)?d[0]:d).tested_scope;
+        const t=s.inputs.s?s.inputs.s.typ:s.outputs.s;console.log(!t?"absent":t[0]==="TScopeCall"?"call":"literal")' 2>/dev/null \
+    || echo refused
+}
+while read -r editor scope expected; do
+    got=$(form "$editor" "$scope")
+    [ "$got" = "$expected" ] || { echo "FAIL: $editor $scope: $got, expected $expected"; exit 1; }
+done <<'TABLE'
+test     T_none       call
+run-with T_none       literal
+test     T_in_fn      literal
+run-with T_in_fn      literal
+test     T_out_fn     call
+run-with T_out_fn     refused
+test     T_both       refused
+run-with T_both       refused
+test     T_ctx_fn     call
+run-with T_ctx_fn     literal
+test     Gives_none   literal
+run-with Gives_none   literal
+test     Gives_out_fn absent
+run-with Gives_out_fn absent
+TABLE
+# the call leaves out the context variable it cannot give
+catala testcase generate forms.catala_en --scope T_ctx_fn --default-values \
+    | catala testcase write -l en \
+    | grep -q -- 'output of Forms.S_ctx_fn with { -- x: 0 }' \
+    || { echo "FAIL: a call to S_ctx_fn should give x alone"; exit 1; }
+# a tested scope's function context variable (rate) keeps its default in the
+# test editor; "run with" refuses the scope, as its JSON cannot omit a function
+catala testcase generate forms.catala_en --scope S_ctx_fn --default-values \
+    | catala testcase write -l en > written_ctx_fn.catala_en
+grep -q 'definition s_ctx_fn.x equals 0' written_ctx_fn.catala_en \
+    && ! grep -q rate written_ctx_fn.catala_en \
+    || { echo "FAIL: the test of S_ctx_fn should give x alone"; exit 1; }
+clerk typecheck written_ctx_fn.catala_en || exit 1
+catala testcase generate forms.catala_en --scope S_ctx_fn --editor run-with 2>&1 \
+    | grep -q 'rate: function type' \
+    || { echo "FAIL: \"run with\" should refuse S_ctx_fn"; exit 1; }
+# outputs holding a function (s, g) are left without assertion; the scope
+# stays testable, and a run shows only y
+for scope in Gives_out_fn Gives_out_fn_and_y; do
+    catala testcase generate forms.catala_en --scope $scope --default-values \
+        | catala testcase write -l en > written_$scope.catala_en \
+        || { echo "FAIL: $scope should be testable"; exit 1; }
+    clerk typecheck written_$scope.catala_en || exit 1
+done
+run_outputs() { # the outputs a run shows, as name=integer
+    node -e 'const o=JSON.parse(require("fs").readFileSync(0,"utf8")).test.test_outputs;
+        console.log(Object.entries(o).map(([k,v])=>k+"="+v.value.value.value[1]).join(" "))'
+}
+got=$(catala testcase run --scope Fn_outputs reference_fn_outputs.catala_en | run_outputs)
+[ "$got" = "y=3" ] || { echo "FAIL: the run of Fn_outputs shows '$got', expected y=3"; exit 1; }
+got=$(catala testcase generate forms.catala_en --scope Gives_out_fn_and_y \
+        --editor run-with --default-values \
+    | node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"))[0];
+        process.stdout.write(JSON.stringify(d.test_inputs))' \
+    | catala testcase run --scope Gives_out_fn_and_y forms.catala_en --input=- \
+    | run_outputs)
+[ "$got" = "y=0" ] \
+    || { echo "FAIL: \"run with\" Gives_out_fn_and_y shows '$got', expected y=0"; exit 1; }
+catala testcase generate formes_fr.catala_fr --scope T_aucune --default-values \
+    | catala testcase write -l fr | tr -s ' \n' ' ' \
+    | grep -q -- 'résultat de Formes_fr.S_aucune avec { -- x: 0 }' \
+    || { echo "FAIL: the French call to S_aucune"; exit 1; }
 
 # ── partial read ────────────────────────────────────────────────────────────
 # A healthy test must survive recovery intact: write the recovery back out and
@@ -477,7 +579,7 @@ node -e '
   const d = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
   const n = d.notes.find(([k]) => k === "Other");
   if (!n) { console.error("FAIL: expected an Other note, got " + JSON.stringify(d.notes)); process.exit(1); }
-  if (!/unsupported: function type/.test(n[1].error))
+  if (!/unsupported: rate: function type/.test(n[1].error))
     { console.error("FAIL: the note does not say what was unsupported: " + n[1].error); process.exit(1); }
   if (d.tests.some((t) => t.rebuilt !== undefined)) { console.error("FAIL: rebuilt against a scope the editor cannot describe"); process.exit(1); }
 ' "$notes_scratch/other.json" || exit 1

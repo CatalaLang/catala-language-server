@@ -1,0 +1,20 @@
+Written by the Catala testcase editor. Do not edit by hand.
+
+> Using Forms
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = ""]
+declaration scope T_opt_test:
+  output t_opt scope Forms.T_opt
+  
+```
+
+```catala
+scope T_opt_test:
+  definition t_opt.s equals
+    Present content output of Forms.S_out_fn with { -- x: 1 }
+  assertion (t_opt.z = 2)
+```

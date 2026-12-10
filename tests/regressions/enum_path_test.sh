@@ -10,6 +10,8 @@
 # (i.e., don't contain redundant module prefixes).
 
 set -e
+# Output is grepped; the CI image sets CATALA_COLOR=always.
+export CATALA_COLOR=never
 cd "$(dirname "$0")/fixtures"
 
 clerk start

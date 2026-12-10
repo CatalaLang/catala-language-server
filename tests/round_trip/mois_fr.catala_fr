@@ -1,0 +1,15 @@
+> Module Mois_fr
+
+```catala-metadata
+déclaration champ d'application UnMois:
+  entrée jour_examiné contenu date
+  résultat premier_jour contenu date
+  résultat contient_la_date contenu booléen dépend de dat contenu date
+```
+
+```catala
+champ d'application UnMois:
+  définition premier_jour égal à Date.premier_jour_du_mois de jour_examiné
+  définition contient_la_date de dat égal à
+    dat >= premier_jour et dat <= Date.dernier_jour_du_mois de jour_examiné
+```

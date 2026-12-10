@@ -55,6 +55,7 @@
   "type.tuple": "krotka",
   "type.array": "tablica {baseType}",
   "type.optional": "opcjonalny {baseType}",
+  "type.scopeCall": "result of {scope}",
   "type.unset": "nieustawiony",
   "option.absent": "Nieobecny",
   "option.present": "Obecny",

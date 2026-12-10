@@ -1,0 +1,22 @@
+Fichier écrit par l’éditeur de tests métier Catala. Ne pas modifier à la main.
+
+> Usage de Appels_fr
+> Usage de Mois_fr
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = "Appel de champ d'application"]
+déclaration champ d'application Calcul_appel:
+  résultat calcul champ d'application Appels_fr.Calcul
+  
+```
+
+```catala
+champ d'application Calcul_appel:
+  définition calcul.mois_examiné égal à
+    résultat de Mois_fr.UnMois avec { -- jour_examiné: |2025-06-01| }
+  définition calcul.naissance égal à |2025-06-12|
+  assertion (calcul.né_ce_mois = vrai)
+```

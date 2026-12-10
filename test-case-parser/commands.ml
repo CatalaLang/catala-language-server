@@ -21,6 +21,7 @@ open Project
 open Model
 
 let get_scope_test
+    ~editor
     (prg : I.program)
     (testing_scope : string)
     (tested_scope : ScopeName.t)
@@ -39,7 +40,7 @@ let get_scope_test
         prg.program_root
         (ScopeName.path tested_scope)
     in
-    get_scope_def prg
+    get_scope_def ~editor prg
       (ScopeName.Map.find tested_scope modul.module_scopes)
       ~tested_module
   in
@@ -115,6 +116,15 @@ let rec generate_default_value lang (typ : O.typ) : O.runtime_value =
     | TOption typ -> mk_absent typ
     | TArray _ -> O.Array [||]
     | TUnset -> O.Unset
+    | TScopeCall decl ->
+      O.ScopeCall
+        ( decl,
+          List.map
+            (fun (name, (si : O.scope_input)) ->
+              ( name,
+                if si.is_context then { O.value = O.NotOverridden; attrs = [] }
+                else generate_default_value lang si.typ ))
+            decl.inputs )
     | TUnit -> raise (Unsupported "unit type")
     | TArrow _ -> raise (Unsupported "arrow type")
   in
@@ -153,6 +163,15 @@ let patch_paths
     | TOption t -> TOption (patch_typ t)
     | TArray t -> TArray (patch_typ t)
     | TArrow (tl, t) -> TArrow (List.map patch_typ tl, patch_typ t)
+    | TScopeCall d -> TScopeCall (patch_scope_call_decl d)
+  and patch_scope_call_decl { scope_name; inputs } =
+    {
+      scope_name = patch_name scope_name;
+      inputs =
+        List.map
+          (fun (n, (si : scope_input)) -> n, { si with typ = patch_typ si.typ })
+          inputs;
+    }
   in
   let rec patch_value : O.runtime_value -> O.runtime_value =
    fun ({ value; attrs } as v) ->
@@ -176,6 +195,14 @@ let patch_paths
         attrs;
       }
     | O.Array t -> { value = O.Array (Array.map patch_value t); attrs }
+    | O.ScopeCall (decl, args) ->
+      {
+        value =
+          O.ScopeCall
+            ( patch_scope_call_decl decl,
+              List.map (fun (n, v) -> n, patch_value v) args );
+        attrs;
+      }
   in
   let patch_value_def (x : O.value_def) =
     { x with value = patch_value x.value }
@@ -206,6 +233,7 @@ let generate_test
     ?(enforce_module = true)
     ?(testing_scope = tested_scope ^ "_test")
     ?(with_default_values = false)
+    ~editor
     ?program
     include_dirs
     options =
@@ -231,7 +259,9 @@ let generate_test
       | None -> Some (ModuleName.fresh ("no_module", Pos.void))
       | Some m -> Some m
   in
-  let test = get_scope_test prg testing_scope tested_scope ~tested_module in
+  let test =
+    get_scope_test ~editor prg testing_scope tested_scope ~tested_module
+  in
   let test =
     (* As our root module is not the test file but the scope's file (which is
        not the case for read), qualified name do not have the expected module
@@ -273,10 +303,11 @@ let generate_cmd
     include_dirs
     options
     with_default_values
-    enforce_module =
+    enforce_module
+    editor =
   print_tests
     [
-      generate_test ~with_default_values tested_scope ?testing_scope
+      generate_test ~with_default_values ~editor tested_scope ?testing_scope
         include_dirs options ~enforce_module;
     ]
 
@@ -290,7 +321,7 @@ let get_test_scopes prg =
   prg.I.program_root.module_scopes
   |> ScopeName.Map.filter (fun scope_name _scope ->
       Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) Test
-      && Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) TestUi)
+      && Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) Editor.TestUi)
   |> ScopeName.Map.keys
 
 (* `#[test]` without `#[testcase.testui]`: hand-written, may hold anything. The
@@ -300,7 +331,10 @@ let unowned_test_scopes prg =
   prg.I.program_root.module_scopes
   |> ScopeName.Map.filter (fun scope_name _scope ->
       Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) Test
-      && not (Pos.has_attr (Mark.get (ScopeName.get_info scope_name)) TestUi))
+      && not
+           (Pos.has_attr
+              (Mark.get (ScopeName.get_info scope_name))
+              Editor.TestUi))
   |> ScopeName.Map.keys
 
 (* Raw newlines in a pre-joined string escape the message box. *)
@@ -316,6 +350,7 @@ let error_mixed_ownership (unowned : string list) =
     unowned
 
 let get_catala_test (prg, naming_ctx) testing_scope_name =
+  let model_ctx = model_ctx prg in
   let testing_scope =
     ScopeName.Map.find testing_scope_name prg.I.program_root.module_scopes
   in
@@ -325,12 +360,12 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
   in
   let description =
     get_single_attr ~default:"" info (function
-      | TestDescription s -> Some s
+      | Editor.TestDescription s -> Some s
       | _ -> None)
   in
   let title =
     get_single_attr ~default:"" info (function
-      | TestTitle s -> Some s
+      | Editor.TestTitle s -> Some s
       | _ -> None)
   in
   let subscope_var, tested_scope =
@@ -359,7 +394,7 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
     | m :: _ -> Some m
   in
   let base_test =
-    get_scope_test ~tested_module prg
+    get_scope_test ~editor:Editor.Test_editor ~tested_module prg
       (ScopeName.to_string testing_scope_name)
       tested_scope
   in
@@ -393,7 +428,9 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
                else unset_default_value test_in.O.typ)
           | [(_, rule)] ->
             let e = Expr.unbox_closed rule.rule_cons in
-            let value = get_value prg.program_lang prg.program_ctx e in
+            let value =
+              get_value prg.program_lang (model_ctx (Input Test_editor)) e
+            in
             Some { O.value; pos = Some (get_source_position (Expr.pos e)) }
           | rules ->
             let extra_pos =
@@ -455,7 +492,7 @@ let get_catala_test (prg, naming_ctx) testing_scope_name =
                 ScopeVar.format scope_var;
             ScopeVar.Map.add scope_var
               {
-                O.value = get_value prg.program_lang prg.program_ctx value;
+                O.value = get_value prg.program_lang (model_ctx Assertion) value;
                 pos = Some (get_source_position pos);
               }
               acc
@@ -654,6 +691,11 @@ let rec convert_atd_to_runtime_value : O.runtime_value -> Catala_runtime.Value.t
   | Array l ->
     let l = Array.map convert_atd_to_runtime_value l in
     V (Array Fun.id, l)
+  | ScopeCall (decl, _) ->
+    failwith
+      ("Cannot convert a call to "
+      ^ decl.scope_name
+      ^ " to a Catala runtime value")
   | Unset -> failwith "Cannot convert 'Unset' atd value to Catala runtime value"
   | NotOverridden ->
     failwith "Cannot convert 'NotOverridden' atd value to Catala runtime value"
@@ -686,22 +728,30 @@ let interpret_program dcalc_prg scope_name build_term_to_interp =
   Message.report_delayed_errors_if_any ();
   results, !failed_asserts
 
+(* The run's results offered for assertion. Filtered before [delcustom], which
+   fails on a function's value. *)
+let offered_results desugared_prg out_struct fields =
+  let offered =
+    Editor.offered_outputs desugared_prg.I.program_ctx
+      (StructField.Map.bindings out_struct)
+    |> StructField.Map.of_list
+  in
+  StructField.Map.bindings fields
+  |> List.filter_map (fun (f, e) ->
+      if StructField.Map.mem f offered then Some (f, Interpreter.delcustom e)
+      else None)
+
 (* A run's results, as the test's outputs typed by the output struct. *)
-let test_outputs_of dcalc_prg out_struct actual_results =
+let test_outputs_of desugared_prg out_struct actual_results =
+  let lang = desugared_prg.I.program_lang
+  and ctx = model_ctx desugared_prg Assertion in
   List.map
     (fun (field, value_expr) ->
       let pos = Some (get_source_position (Expr.pos value_expr)) in
       ( StructField.to_string field,
         {
-          O.value =
-            Some
-              {
-                value = get_value dcalc_prg.lang dcalc_prg.decl_ctx value_expr;
-                pos;
-              };
-          typ =
-            get_typ dcalc_prg.lang dcalc_prg.decl_ctx
-              (StructField.Map.find field out_struct);
+          O.value = Some { value = get_value lang ctx value_expr; pos };
+          typ = get_typ lang ctx (StructField.Map.find field out_struct);
         } ))
     actual_results
 
@@ -731,6 +781,11 @@ let rec convert_to_json_input ({ value; _ } : O.runtime_value) : Yojson.Safe.t =
              | fname, v -> Some (fname, convert_to_json_input v))
            fl)
     | Array l -> `List (Array.to_list l |> List.map convert_to_json_input)
+    | ScopeCall (decl, _) ->
+      raise
+        (Unsupported
+           (Printf.sprintf "a call to %s as a JSON input: run the test instead"
+              decl.scope_name))
     | Unset -> failwith "convert_to_json_input: cannot convert 'unset' values"
     | NotOverridden ->
       failwith "convert_to_json_input: cannot convert 'NotOverridden' values"
@@ -747,7 +802,7 @@ let run_with_inputs
     retrieve_program include_dirs options tested_scope_name
   in
   let test =
-    get_scope_test desugared_prg "<abstract>" scope_name
+    get_scope_test ~editor:Editor.Run_with desugared_prg "<abstract>" scope_name
       ~tested_module:(Some (ModuleName.fresh ("abstract", Pos.void)))
   in
   let input_expr =
@@ -805,12 +860,13 @@ let run_with_inputs
       =
     match result_struct with
     | EStruct { fields; name }, _ ->
-      let b = StructField.Map.bindings fields in
-      ( List.map (fun (f, e) -> f, Interpreter.delcustom e) b,
-        StructName.Map.find name dcalc_prg.decl_ctx.ctx_structs )
+      let out_struct =
+        StructName.Map.find name dcalc_prg.decl_ctx.ctx_structs
+      in
+      offered_results desugared_prg out_struct fields, out_struct
     | _ -> assert false
   in
-  let test_outputs = test_outputs_of dcalc_prg out_struct actual_results in
+  let test_outputs = test_outputs_of desugared_prg out_struct actual_results in
   let assert_failures = not (failed_asserts = []) in
   let test = O.{ test with test_outputs } in
   write_stdout J.write_test_run O.{ test; assert_failures; diffs = [] }
@@ -837,20 +893,24 @@ let run_test include_dirs options testing_scope =
     | EStruct { fields; _ }, _ -> (
       match StructField.Map.choose fields with
       | _, (EStruct { fields; name }, _) ->
-        let b = StructField.Map.bindings fields in
-        ( List.map (fun (f, e) -> f, Interpreter.delcustom e) b,
-          StructName.Map.find name dcalc_prg.decl_ctx.ctx_structs )
+        let out_struct =
+          StructName.Map.find name dcalc_prg.decl_ctx.ctx_structs
+        in
+        offered_results desugared_prg out_struct fields, out_struct
       | _ -> assert false)
     | _ -> assert false
   in
-  let test_outputs = test_outputs_of dcalc_prg out_struct actual_results in
+  let test_outputs = test_outputs_of desugared_prg out_struct actual_results in
   let test = O.{ test with test_outputs } in
   let expected_results =
     retrieve_assertions_values dcalc_prg testing_scope_name
   in
   let diffs =
     compute_diff expected_results actual_results
-    |> List.map (proj_diff (get_value dcalc_prg.lang dcalc_prg.decl_ctx))
+    |> List.map
+         (proj_diff
+            (get_value desugared_prg.program_lang
+               (model_ctx desugared_prg Assertion)))
   in
   let assert_failures = not (failed_asserts = []) in
   let test_run = { O.test; O.assert_failures; O.diffs } in
@@ -974,34 +1034,6 @@ let run_test_cmd
   | Some json -> run_with_inputs include_dirs options test_scope_name json
 
 let print_scopes scopes = write_stdout J.write_scope_def_list scopes
-
-let list_scopes include_dirs options =
-  let path_to_build, include_dirs =
-    if include_dirs = [] then lookup_include_dirs options else ".", include_dirs
-  in
-  let prg, _ = read_program include_dirs path_to_build options in
-  let module_name =
-    match prg.program_module_name with
-    | None -> failwith "Expected a Catala module"
-    | Some (mn, _) -> mn
-  in
-  let modul = prg.program_root in
-  let filtered_scopes =
-    ScopeName.Map.filter_map
-      (fun _sn -> function
-        | { I.scope_visibility = Private; _ } -> None
-        | sc -> (
-          if scope_inputs prg.program_lang prg.program_ctx sc = [] then
-            (* We do not consider no-input scopes *)
-            None
-          else
-            try Some (get_scope_def prg sc ~tested_module:module_name)
-            with _ -> None))
-      modul.module_scopes
-    |> ScopeName.Map.bindings
-    |> List.map snd
-  in
-  print_scopes filtered_scopes
 
 let serialize_inputs (scope_input : Yojson.Safe.t option) =
   let scope_input =

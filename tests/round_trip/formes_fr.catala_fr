@@ -1,0 +1,19 @@
+> Module Formes_fr
+
+```catala-metadata
+déclaration champ d'application S_aucune:
+  entrée x contenu entier
+  résultat y contenu entier
+
+déclaration champ d'application T_aucune:
+  entrée s contenu S_aucune
+  résultat z contenu entier
+```
+
+```catala
+champ d'application S_aucune:
+  définition y égal à x
+
+champ d'application T_aucune:
+  définition z égal à s.y
+```

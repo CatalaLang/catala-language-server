@@ -1,14 +1,13 @@
 import { spawn, type SpawnSyncReturns } from 'child_process';
 import type {
+  Editor,
   ReadFailure,
-  ScopeDefList,
   TestGenerateResults,
   TestInputs,
 } from '../generated/catala_types';
 import {
   readReadFailure,
   readRecovery,
-  readScopeDefList,
   readTestList,
   readTestRun,
   writeTestInputs,
@@ -354,49 +353,23 @@ export async function runTestScope(
   }
 }
 
-export async function getAvailableScopes(
-  filename: string
-): Promise<ScopeDefList> {
-  const execResult = await spawnBinary(catalaPath, [
-    'testcase',
-    'list-scopes',
-    filename,
-  ]);
-  if (!execResult.ok) {
-    logger.log(`Execution error in getAvailableScopes: ${execResult.stderr}`);
-    return [];
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(execResult.output);
-  } catch (error) {
-    logger.log(`JSON parse error in getAvailableScopes: ${error}`);
-    return [];
-  }
-  try {
-    return readScopeDefList(parsed);
-  } catch (error) {
-    logger.log(
-      `ATD read error in getAvailableScopes (catala LSP / extension version mismatch?): ${error}`
-    );
-    return [];
-  }
-}
-
 export async function generate(
   scope: string,
   filename: string,
-  default_values?: boolean,
-  force_module?: boolean
+  editor: Editor
 ): Promise<TestGenerateResults> {
+  // A test imports the tested module; "run with" runs any scope, prefilled.
+  const editorArgs =
+    editor.kind === 'TestEditor'
+      ? ['--editor=test', '--enforce-module']
+      : ['--editor=run-with', '--default-values'];
   const args = [
     'testcase',
     'generate',
     '--scope',
     scope,
     filename,
-    ...(default_values ? ['--default-values'] : []),
-    ...(force_module ? ['--enforce-module'] : []),
+    ...editorArgs,
   ];
   const cwd = getCwd(filename);
   const execResult = await spawnBinary(catalaPath, args, {

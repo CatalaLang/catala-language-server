@@ -716,13 +716,10 @@ export async function initTests(
   const test_map: TestMap = new TestMap();
 
   const updateTestScopes = async (): Promise<void> => {
-    const entrypoints = await listEntrypoints(
-      client,
-      [{ kind: 'GUI' }, { kind: 'Test' }],
-      undefined,
-      false,
-      true
-    ).finally(() => ctrl.items.replace([]));
+    const entrypoints = await listEntrypoints(client, {
+      only: [{ kind: 'GUI' }, { kind: 'Test' }],
+      no_variables: true,
+    }).finally(() => ctrl.items.replace([]));
 
     const test_scopes_map: TestScopeMap =
       testEntrypointsToTestScopeMap(entrypoints);

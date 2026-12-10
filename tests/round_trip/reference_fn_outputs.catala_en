@@ -1,0 +1,19 @@
+Written by the Catala testcase editor. Do not edit by hand.
+
+> Using Forms
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = "Outputs holding a function are left without assertion"]
+declaration scope Fn_outputs:
+  output gives_out_fn_and_y scope Forms.Gives_out_fn_and_y
+  
+```
+
+```catala
+scope Fn_outputs:
+  definition gives_out_fn_and_y.x equals 3
+  assertion (gives_out_fn_and_y.y = 3)
+```
