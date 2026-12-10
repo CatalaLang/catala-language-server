@@ -159,10 +159,15 @@
   "generalTests.tooltip.reload": "Recharger la liste des tests",
   "generalTests.tooltip.reloading": "Rechargement en cours…",
   "generalTests.tooltip.filterScope": "Filtrer les tests selon le champ d'application \"{scope}\"",
+  "generalTests.tooltip.addFilter": "Ajouter ce filtre",
   "generalTests.tooltip.openGui": "Ouvrir l'éditeur Catala",
   "generalTests.tooltip.openTextEditor": "Ouvrir l'éditeur de texte",
   "generalTests.tooltip.stateSuccess": "Test réussi",
   "generalTests.tooltip.stateFailed": "Test échoué",
   "generalTests.tooltip.stateLoading": "Test en cours…",
-  "generalTests.tooltip.stateUnknown": "Test jamais lancé ?"
+  "generalTests.tooltip.stateUnknown": "Test jamais lancé ?",
+  "filterPin.inclusion": "Je veux que \"{filter}\" apparaisse",
+  "filterPin.exclusion": "Je ne veux pas que \"{filter}\" apparaisse",
+  "filterPin.ignore": "Ignorer le filtre \"{filter}\"",
+  "filterPin.removeFilter": "Retirer ce filtre"
 }

@@ -1,5 +1,6 @@
 /** The pure part of the test overview panel: filters, scopes, states. */
 import { describe, it, expect } from 'vitest';
+import type { Filter } from '../../src/FilterPin';
 import type { ListedTest } from '../../src/generated/catala_types';
 import {
   failuresFirst,
@@ -14,6 +15,10 @@ import {
   testTitle,
 } from '../../src/test-overview/testUtils';
 import { guiTest, plainTest } from './fixtures';
+
+const include = (filter: string): Filter => ({ filter, option: 'include' });
+const exclude = (filter: string): Filter => ({ filter, option: 'exclude' });
+const ignore = (filter: string): Filter => ({ filter, option: 'ignore' });
 
 const allowance: ListedTest = guiTest({
   file: '/work/tests/test_allowance.catala_en',
@@ -48,42 +53,72 @@ describe('test fields', () => {
 
 describe('matchFilter', () => {
   it('the search box looks into the title, the description and the scope', () => {
-    expect(matchFilter(allowance, 'CHILDREN', [], false)).toBe(true);
-    expect(matchFilter(allowance, 'household', [], false)).toBe(true);
-    expect(matchFilter(allowance, 'allowance', [], false)).toBe(true);
-    expect(matchFilter(allowance, 'pension', [], false)).toBe(false);
+    expect(matchFilter(allowance, [include('CHILDREN')], [], false)).toBe(true);
+    expect(matchFilter(allowance, [include('household')], [], false)).toBe(
+      true
+    );
+    expect(matchFilter(allowance, [include('allowance')], [], false)).toBe(
+      true
+    );
+    expect(matchFilter(allowance, [include('pension')], [], false)).toBe(false);
   });
 
   it('the search box also looks into the file name', () => {
-    expect(matchFilter(allowance, 'test_allow', [], false)).toBe(true);
+    expect(matchFilter(allowance, [include('test_allow')], [], false)).toBe(
+      true
+    );
   });
 
   it('a number is looked for in the text, not in the position in the list', () => {
-    expect(matchFilter(allowance, '1', [], false)).toBe(false);
+    expect(matchFilter(allowance, [include('1')], [], false)).toBe(false);
+  });
+
+  it('every include pin must match', () => {
+    expect(
+      matchFilter(allowance, [include('two'), include('household')], [], false)
+    ).toBe(true);
+    expect(
+      matchFilter(allowance, [include('two'), include('pension')], [], false)
+    ).toBe(false);
+  });
+
+  it('an exclude pin hides the tests it matches', () => {
+    expect(matchFilter(allowance, [exclude('children')], [], false)).toBe(
+      false
+    );
+    expect(matchFilter(allowance, [exclude('pension')], [], false)).toBe(true);
+  });
+
+  it('an ignore pin does not count', () => {
+    expect(matchFilter(allowance, [ignore('pension')], [], false)).toBe(true);
   });
 
   it('selected scopes keep only their tests', () => {
-    expect(matchFilter(allowance, '', ['Allowance'], false)).toBe(true);
-    expect(matchFilter(tax, '', ['Allowance'], false)).toBe(false);
-    expect(matchFilter(tax, '', ['Allowance', 'TestTax'], false)).toBe(true);
+    expect(matchFilter(allowance, [], ['Allowance'], false)).toBe(true);
+    expect(matchFilter(tax, [], ['Allowance'], false)).toBe(false);
+    expect(matchFilter(tax, [], ['Allowance', 'TestTax'], false)).toBe(true);
   });
 
   it('"GUI tests only" hides the plain tests', () => {
-    expect(matchFilter(allowance, '', [], true)).toBe(true);
-    expect(matchFilter(tax, '', [], true)).toBe(false);
+    expect(matchFilter(allowance, [], [], true)).toBe(true);
+    expect(matchFilter(tax, [], [], true)).toBe(false);
   });
 
   it('every filter must match', () => {
-    expect(matchFilter(allowance, 'children', ['TestTax'], false)).toBe(false);
+    expect(
+      matchFilter(allowance, [include('children')], ['TestTax'], false)
+    ).toBe(false);
   });
 });
 
 describe('noFilter', () => {
   it('holds only when nothing narrows the list', () => {
-    expect(noFilter('  ', [], false)).toBe(true);
-    expect(noFilter('a', [], false)).toBe(false);
-    expect(noFilter('', ['Allowance'], false)).toBe(false);
-    expect(noFilter('', [], true)).toBe(false);
+    expect(noFilter([], [], false)).toBe(true);
+    expect(noFilter([ignore('a')], [], false)).toBe(true);
+    expect(noFilter([include('a')], [], false)).toBe(false);
+    expect(noFilter([exclude('a')], [], false)).toBe(false);
+    expect(noFilter([], ['Allowance'], false)).toBe(false);
+    expect(noFilter([], [], true)).toBe(false);
   });
 });
 

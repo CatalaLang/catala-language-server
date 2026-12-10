@@ -1,8 +1,9 @@
-import { type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { VscodeTextfield } from '@vscode-elements/react-elements';
-import { matchFilter, scopesFromTests } from './testUtils';
+import { FilterPins, type Filter } from '../FilterPin';
+import { scopesFromTests } from './testUtils';
 import type { TestMacro } from './types';
 import { Loading } from './widgets';
 
@@ -11,11 +12,13 @@ import { Loading } from './widgets';
  * wether the test is a Catala Test Case editor generated test
  */
 type FilterArg = {
-  tests: TestMacro[] | undefined;
-  filter: string;
+  // The tests whose scopes are offered as scope filters: already filtered by
+  // everything but the scope, so that only the scopes still reachable show.
+  scopeTests: TestMacro[] | undefined;
+  filters: Filter[];
   filterScope: string[];
   setFilterScope: React.Dispatch<React.SetStateAction<string[]>>;
-  setFilter: React.Dispatch<React.SetStateAction<string>>;
+  setFilters: React.Dispatch<React.SetStateAction<Filter[]>>;
   filterGui: boolean;
   setFilterGui: React.Dispatch<React.SetStateAction<boolean>>;
 };
@@ -84,27 +87,40 @@ function ScopeFilter({
   );
 }
 
-export function Filter({
-  tests,
-  filter,
+export function FilterPanel({
+  scopeTests,
+  filters,
   filterScope,
   setFilterScope,
-  setFilter,
+  setFilters,
   filterGui,
   setFilterGui,
 }: FilterArg): ReactElement {
   const intl = useIntl();
+  // The text being typed: it becomes a pin on Enter.
+  const [filter, setFilter] = useState<string>('');
   // Restore the default state: GUI-only checkbox checked, no scope selected,
-  // empty search bar.
+  // no pin.
   const resetFilters = (): void => {
     setFilterGui(true);
     setFilterScope([]);
-    setFilter('');
+    setFilters([]);
   };
 
-  const filteredTests = tests?.filter((test) =>
-    matchFilter(test, filter, [], filterGui)
-  );
+  // Turn the typed text into an `include` pin, unless it is blank or already
+  // pinned.
+  const addFilter = (): void => {
+    const toAdd = filter.trim();
+    setFilter('');
+    if (toAdd == '') {
+      return;
+    }
+    setFilters((pins) =>
+      pins.some((pin) => pin.filter == toAdd)
+        ? pins
+        : [...pins, { filter: toAdd, option: 'include' }]
+    );
+  };
 
   return (
     <div className="box-filter">
@@ -129,7 +145,7 @@ export function Filter({
           />
         </span>
       </div>
-      {tests === undefined ? (
+      {scopeTests === undefined ? (
         <Loading size="small" />
       ) : (
         <>
@@ -147,11 +163,12 @@ export function Filter({
             </div>
           </div>
           <ScopeFilter
-            tests={filteredTests}
+            tests={scopeTests}
             filterScope={filterScope}
             setFilterScope={setFilterScope}
           />
-          <div style={{ marginLeft: 'auto' }}>
+          <div style={{ marginLeft: 'auto', minWidth: 0 }}>
+            <FilterPins filters={filters} setFilters={setFilters} />
             <VscodeTextfield
               className="search-bar"
               value={filter}
@@ -159,12 +176,31 @@ export function Filter({
                 id: 'generalTests.searchPlaceholder',
                 defaultMessage: 'Rechercher un test…',
               })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addFilter();
+                }
+              }}
               onInput={(e) => {
                 const value = (e.target as HTMLInputElement).value;
                 setFilter(value);
               }}
             >
               <span className="codicon codicon-search" slot="content-before" />
+              <span
+                className="codicon codicon-add"
+                slot="content-after"
+                style={{ cursor: 'pointer' }}
+                title={intl.formatMessage({
+                  id: 'generalTests.tooltip.addFilter',
+                  defaultMessage: 'Ajouter ce filtre',
+                })}
+                onClick={(event) => {
+                  event.preventDefault();
+                  addFilter();
+                }}
+              />
             </VscodeTextfield>
           </div>
         </>
