@@ -655,6 +655,46 @@ function flattenStruct(
   return { atomicColumns, arrayFields };
 }
 
+/** `column` is the first column under the cell. */
+type HeaderCell =
+  | { kind: 'group'; path: string[]; colSpan: number; column: number }
+  | { kind: 'leaf'; path: string[]; rowSpan: number; column: number };
+
+/** Relies on flattenStruct keeping a struct's columns together. */
+export function headerRows(columns: FlatColumn[]): HeaderCell[][] {
+  const depth = Math.max(1, ...columns.map((c) => c.fieldPath.length));
+  const rows: HeaderCell[][] = Array.from({ length: depth }, () => []);
+  columns.forEach((col, column) => {
+    const last = Math.max(0, col.fieldPath.length - 1);
+    for (let level = 0; level < last; level++) {
+      const path = col.fieldPath.slice(0, level + 1);
+      const prev = rows[level].at(-1);
+      if (prev?.kind === 'group' && prev.path.join('.') === path.join('.')) {
+        prev.colSpan++;
+      } else {
+        rows[level].push({ kind: 'group', path, colSpan: 1, column });
+      }
+    }
+    rows[last].push({
+      kind: 'leaf',
+      path: col.fieldPath,
+      rowSpan: depth - last,
+      column,
+    });
+  });
+  return rows;
+}
+
+/** Index of each column's top-level nested struct; undefined for plain columns. */
+export function columnGroups(columns: FlatColumn[]): (number | undefined)[] {
+  let group = -1;
+  return columns.map((col, i) => {
+    if (col.fieldPath.length < 2) return undefined;
+    if (columns[i - 1]?.fieldPath[0] !== col.fieldPath[0]) group++;
+    return group;
+  });
+}
+
 // ============================================================================
 // Nested Value Access
 // ============================================================================
