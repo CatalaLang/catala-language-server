@@ -117,14 +117,14 @@ export default function TestEditor(props: Props): ReactElement {
     props.onTestOutputsReset(props.test.testing_scope);
   };
 
-  const scope_name = String(props.test.tested_scope.name);
+  const scopeName = String(props.test.tested_scope.name);
   // A title left to the name of the scope does not tell the tests apart
-  const titleIsScopeName = props.test.title === scope_name;
+  const titleIsScopeName = props.test.title === scopeName;
   return (
     <RevealContext.Provider value={reveal}>
       <div className="test-editor" ref={unsetElementRef}>
         <div className="test-editor-breadcrumb body-b3">
-          {props.test.testing_scope} ➛ {scope_name}
+          {props.test.testing_scope} ➛ {scopeName}
         </div>
         <div className="test-title-wrapper">
           <input
