@@ -238,7 +238,6 @@
   border: none;
   background: transparent;
   padding: var(--spacing4) var(--spacing8);
-  margin: 0 0 0 calc(-1 * var(--spacing8));
   border-radius: var(--radius-card);
   transition: background-color 0.15s ease-in-out;
   min-width: 200px;
@@ -254,6 +253,15 @@
 
 .test-title-input:focus {
   background-color: var(--vscode-editor-selectionBackground);
+}
+
+/* The title is the name of the tested scope */
+.test-title-input.warning,
+.test-title-input.warning:hover,
+.test-title-input.warning:focus {
+  background-color: var(--vscode-inputValidation-warningBackground);
+  outline: 1px solid var(--vscode-inputValidation-warningBorder);
+  outline-offset: -1px;
 }
 
 .test-title-input::placeholder {

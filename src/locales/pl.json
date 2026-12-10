@@ -17,6 +17,7 @@
   "testEditor.description": "Opis",
   "testEditor.title": "Tytuł",
   "testEditor.titlePlaceholder": "Tytuł testu...",
+  "testEditor.titleIsScopeName": "Tytuł testu i nazwa testowanego zakresu są identyczne: zaleca się zmianę nazwy tego testu",
   "testEditor.descriptionPlaceholder": "Wprowadź opis testu...",
   "testEditor.runTest": "Uruchom test",
   "testEditor.ready": "All fields set",
