@@ -16,17 +16,8 @@ repository:
             name: keyword.other
           '3':
             name: entity.name.class
-          '4':
+          '5':
             name: keyword.other
-
-      - match: (>)\s*(%%module_def%%|%%module_use%%)\s+(\p{Lu}(\p{L}|\p{N}|[_'])*)
-        captures:
-          '1':
-            name: keyword.operator
-          '2':
-            name: keyword.other
-          '3':
-            name: entity.name.class
 
       - match: (>)\s*(%%module_use%%)\s+(\p{Lu}(\p{L}|\p{N}|[_'])*)\s+(%%module_alias%%)\s+(\p{Lu}(\p{L}|\p{N}|[_'])*)
         captures:
@@ -36,9 +27,18 @@ repository:
             name: keyword.other
           '3':
             name: entity.name.class
-          '4':
-            name: keyword.other
           '5':
+            name: keyword.other
+          '6':
+            name: entity.name.class
+
+      - match: (>)\s*(%%module_def%%|%%module_use%%)\s+(\p{Lu}(\p{L}|\p{N}|[_'])*)
+        captures:
+          '1':
+            name: keyword.operator
+          '2':
+            name: keyword.other
+          '3':
             name: entity.name.class
 
       - match: (>)\s+(%%law_include%%:)\s+(.*)$

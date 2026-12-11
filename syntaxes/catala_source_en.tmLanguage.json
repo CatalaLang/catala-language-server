@@ -27,22 +27,8 @@
             "3": {
               "name": "entity.name.class"
             },
-            "4": {
+            "5": {
               "name": "keyword.other"
-            }
-          }
-        },
-        {
-          "match": "(>)\\s*(Module|Using)\\s+(\\p{Lu}(\\p{L}|\\p{N}|[_'])*)",
-          "captures": {
-            "1": {
-              "name": "keyword.operator"
-            },
-            "2": {
-              "name": "keyword.other"
-            },
-            "3": {
-              "name": "entity.name.class"
             }
           }
         },
@@ -58,10 +44,24 @@
             "3": {
               "name": "entity.name.class"
             },
-            "4": {
+            "5": {
               "name": "keyword.other"
             },
-            "5": {
+            "6": {
+              "name": "entity.name.class"
+            }
+          }
+        },
+        {
+          "match": "(>)\\s*(Module|Using)\\s+(\\p{Lu}(\\p{L}|\\p{N}|[_'])*)",
+          "captures": {
+            "1": {
+              "name": "keyword.operator"
+            },
+            "2": {
+              "name": "keyword.other"
+            },
+            "3": {
               "name": "entity.name.class"
             }
           }

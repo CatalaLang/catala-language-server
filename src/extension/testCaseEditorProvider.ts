@@ -85,12 +85,10 @@ export async function testScopePicker(
     if (picked === browseItem) {
       const fileUri = await vscode.window.showOpenDialog({
         filters: {
-                  'Catala Files': catalaLangs
-                    .map((lang) => 'catala_' + lang.code)
-                    .concat(
-                      catalaLangs.map((lang) => 'catala_' + lang.code + '.md')
-                    ),
-                },
+          'Catala Files': catalaLangs
+            .map((lang) => 'catala_' + lang.code)
+            .concat(catalaLangs.map((lang) => 'catala_' + lang.code + '.md')),
+        },
       });
       if (!fileUri?.[0]) return [];
       filename = fileUri[0].fsPath;
