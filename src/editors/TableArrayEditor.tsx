@@ -29,6 +29,8 @@ import {
   computeSubArrays,
   buildCellPath,
   tryCreateTableSchema,
+  headerRows,
+  columnGroups,
   type TableSchema,
 } from './tableArrayUtils';
 import { extractSimpleName, getTypeName } from './typeNameUtils';
@@ -102,6 +104,11 @@ type TableArrayEditorProps = {
   // View toggle
   onSwitchToTreeView?: () => void; // Callback to switch to tree/card view
 };
+
+function shadeClass(group: number | undefined): string {
+  if (group === undefined) return '';
+  return group % 2 ? 'group-shade group-shade-odd' : 'group-shade';
+}
 
 // Render a table cell using ValueEditor
 function renderTableCell(
@@ -195,6 +202,8 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
   };
 
   const { schema } = props;
+  const headers = headerRows(schema.columns);
+  const shades = columnGroups(schema.columns).map(shadeClass);
 
   const subArrays = useMemo(
     () =>
@@ -329,38 +338,54 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
       <div className="table-wrapper">
         <table className="table-view">
           <thead>
-            <tr>
-              <th className="table-header-controls-combined">#</th>
-              {schema.columns.map((col, colIdx) => (
-                <th
-                  key={colIdx}
-                  className="table-header"
-                  title={col.label || undefined}
-                >
-                  {col.label ? (
-                    <span className="table-header-text">
+            {headers.map((cells, level) => (
+              <tr key={level}>
+                {level === 0 && (
+                  <th
+                    className="table-header-controls-combined"
+                    rowSpan={headers.length}
+                  >
+                    #
+                  </th>
+                )}
+                {cells.map((cell) => {
+                  const name = cell.path.at(-1);
+                  return (
+                    <th
+                      key={cell.path.join('.')}
+                      className={`${cell.kind === 'leaf' ? 'table-header' : 'table-header-group'} ${shades[cell.column]}`.trim()}
+                      colSpan={cell.kind === 'group' ? cell.colSpan : 1}
+                      rowSpan={cell.kind === 'leaf' ? cell.rowSpan : 1}
+                      title={cell.path.join('.') || undefined}
+                    >
+                      {name ? (
+                        <span className="table-header-text">
+                          <Identifier name={name} />
+                        </span>
+                      ) : (
+                        <FormattedMessage
+                          id="tableView.value"
+                          defaultMessage="Value"
+                        />
+                      )}
+                    </th>
+                  );
+                })}
+                {level === 0 &&
+                  schema.subArrays.map((arr) => (
+                    <th
+                      key={arr.label}
+                      className="table-header-sub-array"
+                      rowSpan={headers.length}
+                      title={arr.label}
+                    >
                       <Identifier
-                        name={col.label.split('.').pop() ?? col.label}
+                        name={arr.label.split('.').pop() ?? arr.label}
                       />
-                    </span>
-                  ) : (
-                    <FormattedMessage
-                      id="tableView.value"
-                      defaultMessage="Value"
-                    />
-                  )}
-                </th>
-              ))}
-              {schema.subArrays.map((arr) => (
-                <th
-                  key={arr.label}
-                  className="table-header-sub-array"
-                  title={arr.label}
-                >
-                  <Identifier name={arr.label.split('.').pop() ?? arr.label} />
-                </th>
-              ))}
-            </tr>
+                    </th>
+                  ))}
+              </tr>
+            ))}
           </thead>
           <tbody>
             {rowIndicesToRender.map((rowIndex, idx) => {
@@ -758,7 +783,7 @@ export function TableArrayEditor(props: TableArrayEditorProps): ReactElement {
                     return (
                       <td
                         key={colIdx}
-                        className="table-cell"
+                        className={`table-cell ${shades[colIdx]}`.trim()}
                         // Disable default VS Code context menu on data cells - it's non-functional
                         // and confusing. Context menu is only available on row headers.
                         onContextMenu={(e) => e.preventDefault()}

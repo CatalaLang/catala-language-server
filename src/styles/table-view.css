@@ -77,6 +77,36 @@
   white-space: normal;
 }
 
+/* Bottom-aligned so leaf names under a group line up with row-spanning ones */
+.table-view th.table-header,
+.table-view th.table-header-sub-array {
+  vertical-align: bottom;
+}
+
+.table-view th.table-header-group {
+  white-space: normal;
+  text-align: center;
+}
+
+/* Mixing in the foreground darkens in light themes and lightens in dark ones;
+   translucent so row hover still shows through */
+.table-view .group-shade {
+  background-color: color-mix(
+    in srgb,
+    var(--vscode-foreground)
+      calc(var(--group-shade, 2.5%) * var(--shade-scale, 1)),
+    transparent
+  );
+}
+
+.table-view .group-shade-odd {
+  --group-shade: 5%;
+}
+
+.table-view th.group-shade {
+  --shade-scale: 2;
+}
+
 .table-header-text {
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -98,7 +128,6 @@
   max-height: 2.4em; /* Approximately 2 lines */
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: middle;
   padding: var(--spacing4) var(--spacing4) !important;
   font-size: 11px;
 }
