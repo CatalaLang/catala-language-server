@@ -2,7 +2,7 @@
  * CSS Unused Selectors Analyzer using PurgeCSS
  *
  * Installation: npm install --save-dev purgecss glob
- * Usage: npx node purgecss-check.js
+ * Usage: npm run check:css
  */
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
