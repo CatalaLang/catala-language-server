@@ -296,7 +296,7 @@ let populate_scopecall (tctx : traversal_ctxt) pos scope args acc f =
       let hash = hash_info (module ScopeVar) scope_var in
       let var = Definition { name; hash; typ; id = None } in
       let acc = PMap.add def_pos var acc in
-      f scope_var e acc)
+      f e acc)
     args acc
 
 let rec traverse_typ (tctx : traversal_ctxt) ((typ, pos) : naked_typ * Pos.t) m
@@ -358,17 +358,13 @@ let local_var_jump (var : _ Bindlib.var) (typ : typ) : jump =
   let hash = Hashtbl.hash (`Local_var, Bindlib.uid_of var) in
   { name; hash; typ; id = None }
 
-(* [rule_params]: where each rule defining [e] writes its parameters (the [x]
-   in [definition v of x]), per variable defined. *)
-let traverse_expr
-    ?(rule_params = ScopeVar.Map.empty)
-    (tctx : traversal_ctxt)
-    (e : (scopelang, typed) gexpr)
-    m =
+(* Key of a variable bound at [pos]. Rules [definition v of x] all re-bind the
+   [x] declared in [v depends on x]: keying on that position links them. *)
+let param_hash (pos : Pos.t) = Hashtbl.hash (`Param, Pos.to_string pos)
+
+let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
   let open Shared_ast in
   let open Catala_utils in
-  (* Parameters of a scope variable are keyed on their declaration, so that all
-     the definitions of the variable, in any scope, share the same [x]. *)
   let param_keys = Hashtbl.create 7 in
   let local_var_jump var typ =
     let jump = local_var_jump var typ in
@@ -428,6 +424,12 @@ let traverse_expr
       else f bnd_ctx e acc
     | EAbs { binder; pos; tys } ->
       let xs, body, bnd_ctx = Bindlib.unmbind_in bnd_ctx binder in
+      List.iteri
+        (fun i p ->
+          (* [Pos.void]: no source binder (e.g. a context variable's default) *)
+          if Pos.get_file p <> "" then
+            Hashtbl.replace param_keys (Bindlib.uid_of xs.(i)) (param_hash p))
+        pos;
       let xs_info =
         List.mapi (fun i (pos, tau) -> xs.(i), pos, tau) (List.combine pos tys)
       in
@@ -449,57 +451,18 @@ let traverse_expr
           PMap.add pos var acc |> f bnd_ctx e)
         cases acc
     | EScopeCall { scope; args } ->
-      populate_scopecall tctx pos scope args acc (fun _ -> f bnd_ctx)
+      populate_scopecall tctx pos scope args acc (f bnd_ctx)
     | EApp _ -> Expr.shallow_fold (f bnd_ctx) e acc
     | EEmpty | EIfThenElse _ | EArray _ | EAppOp _ | ETuple _ | ETupleAccess _
     | EFatalError _ | EPureDefault _ | EErrorOnEmpty _ | EPos _ | EAssert _
     | EBad ->
       Expr.shallow_fold (f bnd_ctx) e acc
   in
-  (* Traverse the definition [e] of a variable, given its rules' parameter
-     positions. *)
-  let def rule_params e m =
-    match Mark.remove e with
-    | EAbs { binder; pos; tys } when not (List.mem Pos.void pos) ->
-      (* Each parameter is defined in the declaration ([pos]); the [x] of each
-         rule is another occurrence of it. *)
-      let xs, body, bnd_ctx = Bindlib.unmbind_in Bindlib.empty_ctxt binder in
-      let xs = Array.to_list xs in
-      (* Key the parameters on their declaration, before traversing the body. *)
-      List.iter2
-        (fun x p ->
-          Hashtbl.replace param_keys (Bindlib.uid_of x)
-            (Hashtbl.hash (`Param, p)))
-        xs pos;
-      let jumps = List.map2 local_var_jump xs tys in
-      let add kind m p j = PMap.add p (kind j) m in
-      let m = List.fold_left2 (add (fun j -> Definition j)) m pos jumps in
-      let m =
-        List.fold_left
-          (fun m ps -> List.fold_left2 (add (fun j -> Usage j)) m ps jumps)
-          m rule_params
-      in
-      f bnd_ctx body m
-    | _ -> f Bindlib.empty_ctxt e m
-  in
-  let params v =
-    ScopeVar.Map.find_opt v rule_params
-    |> Option.fold ~none:[] ~some:RuleName.Map.values
-  in
-  match Mark.remove e with
-  | EScopeCall { scope; args } ->
-    (* Sub-scope: each argument defines one input. *)
-    let (Typed { pos; _ }) = Mark.get e in
-    populate_scopecall tctx pos scope args m (fun v -> def (params v))
-  | _ ->
-    (* Scope variable: [rule_params] has one entry, for the variable itself. *)
-    def
-      (List.concat_map RuleName.Map.values (ScopeVar.Map.values rule_params))
-      e m
+  f Bindlib.empty_ctxt e m
 
 let traverse_scope_def tctx (rule : typed rule) m : PMap.acc =
   match rule with
-  | ScopeVarDefinition { var; typ; io = _; e; rule_params } ->
+  | ScopeVarDefinition { var; typ; io = _; e } ->
     let var, pos_l = var in
     let name = ScopeVar.to_string var in
     let hash = hash_info (module ScopeVar) var in
@@ -507,7 +470,7 @@ let traverse_scope_def tctx (rule : typed rule) m : PMap.acc =
     let var = Definition { name; hash; typ; id } in
     let m = List.fold_right (fun p -> PMap.add p var) pos_l m in
     let m = traverse_typ tctx typ m in
-    traverse_expr ~rule_params tctx e m
+    traverse_expr tctx e m
   | Assertion e -> traverse_expr tctx e.e m
 
 let traverse_scope_sig tctx (scope : _ scope_decl) m : PMap.acc =
@@ -661,6 +624,29 @@ let add_scope_definitions
     (tctx : traversal_ctxt)
     (surface : Surface.Ast.program)
     (pmap : PMap.acc) =
+  (* The [x] of [definition v of x] is the parameter declared in [v depends on
+     x] (same names, checked by the compiler). *)
+  let add_rule_params scope (def : Surface.Ast.definition) vars =
+    match def.definition_parameter with
+    | None -> vars
+    | Some (xs, _) -> (
+      try
+        let def_key =
+          Desugared.Name_resolution.get_def_key
+            (Mark.remove def.definition_name)
+            def.definition_state scope tctx.ctx
+            (Mark.get def.definition_name)
+        in
+        match Desugared.Name_resolution.get_params tctx.ctx def_key with
+        | None -> vars
+        | Some (decl, _) ->
+          List.fold_left2
+            (fun vars ((name, decl_pos), typ) (_, pos) ->
+              let jump = { name; hash = param_hash decl_pos; typ; id = None } in
+              PMap.add pos (Usage jump) vars)
+            vars decl xs
+      with _ -> (* e.g. a partial result *) vars)
+  in
   let rec process vars_acc = function
     | Surface.Ast.CodeBlock { code; _ } ->
       List.fold_left
@@ -685,7 +671,19 @@ let add_scope_definitions
             in
             match sjump_opt with
             | None -> vars
-            | Some sjump -> PMap.add pos (Scope_def sjump) vars)
+            | Some sjump ->
+              let vars = PMap.add pos (Scope_def sjump) vars in
+              let scope = sjump.scope_decl.scope_decl_name in
+              List.fold_left
+                (fun vars item ->
+                  match Mark.remove item with
+                  | Surface.Ast.Definition def -> add_rule_params scope def vars
+                  | Rule r ->
+                    add_rule_params scope
+                      (Desugared.Name_resolution.surface_rule_to_def r)
+                      vars
+                  | Assertion _ | DateRounding _ -> vars)
+                vars s_use.scope_use_items)
           | AbstractTypeDecl _ | ScopeDecl _ | StructDecl _ | EnumDecl _
           | Topdef _ ->
             vars)
