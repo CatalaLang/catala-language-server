@@ -358,9 +358,21 @@ let local_var_jump (var : _ Bindlib.var) (typ : typ) : jump =
   let hash = Hashtbl.hash (`Local_var, Bindlib.uid_of var) in
   { name; hash; typ; id = None }
 
+(* Key of a variable, from where it is declared. All the [x] of
+   [definition f of x] are declared at [f depends on x], so they share a key. *)
+let param_hash (pos : Pos.t) = Hashtbl.hash (`Param, Pos.to_string pos)
+
 let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
   let open Shared_ast in
   let open Catala_utils in
+  (* Maps each variable to the key of where it is declared. *)
+  let param_keys = Hashtbl.create 7 in
+  let local_var_jump var typ =
+    let jump = local_var_jump var typ in
+    match Hashtbl.find_opt param_keys (Bindlib.uid_of var) with
+    | Some hash -> { jump with hash }
+    | None -> jump
+  in
   let rec f (bnd_ctx : Bindlib.ctxt) (e : (scopelang, typed) gexpr) acc =
     let (Typed { pos; ty = typ }) = Mark.get e in
 
@@ -419,6 +431,10 @@ let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
       let acc =
         List.fold_left
           (fun acc (var, pos, typ) ->
+            (* Variables made by the compiler are all at [Pos.void], so they
+               must not be linked. *)
+            if not (Pos.equal pos Pos.void) then
+              Hashtbl.replace param_keys (Bindlib.uid_of var) (param_hash pos);
             PMap.add pos (Definition (local_var_jump var typ)) acc)
           acc xs_info
       in
@@ -607,6 +623,36 @@ let add_scope_definitions
     (tctx : traversal_ctxt)
     (surface : Surface.Ast.program)
     (pmap : PMap.acc) =
+  (* Links the [x] of [definition f of x] to the [x] of [f depends on x]. The
+     compiler does not keep the position of the first one. *)
+  let add_rule_params scope vars item =
+    let def =
+      match Mark.remove item with
+      | Surface.Ast.Definition def -> Some def
+      | Rule r -> Some (Desugared.Name_resolution.surface_rule_to_def r)
+      | Assertion _ | DateRounding _ -> None
+    in
+    match def with
+    | Some ({ definition_parameter = Some (xs, _); _ } as def) -> (
+      try
+        let def_key =
+          Desugared.Name_resolution.get_def_key
+            (Mark.remove def.definition_name)
+            def.definition_state scope tctx.ctx
+            (Mark.get def.definition_name)
+        in
+        match Desugared.Name_resolution.get_params tctx.ctx def_key with
+        | None -> vars
+        | Some (decl, _) ->
+          (* Each [x] (parameter) of the rule gets the key of its declaration *)
+          List.fold_left2
+            (fun vars ((name, decl_pos), typ) (_, pos) ->
+              let jump = { name; hash = param_hash decl_pos; typ; id = None } in
+              PMap.add pos (Usage jump) vars)
+            vars decl xs
+      with _ -> vars)
+    | _ -> vars
+  in
   let rec process vars_acc = function
     | Surface.Ast.CodeBlock { code; _ } ->
       List.fold_left
@@ -631,7 +677,11 @@ let add_scope_definitions
             in
             match sjump_opt with
             | None -> vars
-            | Some sjump -> PMap.add pos (Scope_def sjump) vars)
+            | Some sjump ->
+              List.fold_left
+                (add_rule_params sjump.scope_decl.scope_decl_name)
+                (PMap.add pos (Scope_def sjump) vars)
+                s_use.scope_use_items)
           | AbstractTypeDecl _ | ScopeDecl _ | StructDecl _ | EnumDecl _
           | Topdef _ ->
             vars)
