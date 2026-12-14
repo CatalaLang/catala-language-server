@@ -1,0 +1,38 @@
+# Parameters
+
+```catala
+declaration scope A:
+  context output f content integer depends on x1 content integer
+  output g content integer depends on x2 content integer, y2 content integer
+  output h content boolean depends on x3 content integer
+  output k content integer depends on x4 content integer
+    state one
+    state two
+  output r content integer
+
+scope A:
+  # Several rules
+  label base definition f of x1 equals x1 + 1
+  exception base definition f of x1 under condition x1 > 10 consequence
+    equals x1
+  # Two parameters
+  definition g of x2, y2 equals x2 + y2
+  # Rule
+  rule h of x3 under condition x3 > 0 consequence fulfilled
+  # States
+  definition k of x4 state one equals x4
+  definition k of x4 state two equals (k of x4) + x4
+  definition r equals f of 1 + g of 1, 2
+
+declaration scope B:
+  a scope A
+  output s content integer
+
+scope B:
+  # Sub-scope
+  definition a.f of x1 equals x1 * 3
+  # Local variable
+  definition s equals
+    let x5 equals a.r in
+    x5 + 1
+```
