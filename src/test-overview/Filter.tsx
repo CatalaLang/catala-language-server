@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { type ReactElement } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { VscodeTextfield } from '@vscode-elements/react-elements';
@@ -19,6 +19,9 @@ type FilterArg = {
   filterScope: string[];
   setFilterScope: React.Dispatch<React.SetStateAction<string[]>>;
   setFilters: React.Dispatch<React.SetStateAction<Filter[]>>;
+  // The text being typed: it filters as is, and becomes a pin on Enter.
+  search: string;
+  setSearch: React.Dispatch<React.SetStateAction<string>>;
   filterGui: boolean;
   setFilterGui: React.Dispatch<React.SetStateAction<boolean>>;
 };
@@ -93,31 +96,34 @@ export function FilterPanel({
   filterScope,
   setFilterScope,
   setFilters,
+  search,
+  setSearch,
   filterGui,
   setFilterGui,
 }: FilterArg): ReactElement {
   const intl = useIntl();
-  // The text being typed: it becomes a pin on Enter.
-  const [filter, setFilter] = useState<string>('');
   // Restore the default state: GUI-only checkbox checked, no scope selected,
-  // no pin.
+  // no pin, nothing typed.
   const resetFilters = (): void => {
     setFilterGui(true);
     setFilterScope([]);
     setFilters([]);
+    setSearch('');
   };
 
-  // Turn the typed text into an `include` pin, unless it is blank or already
-  // pinned.
+  // Turn the typed text into an `include` pin, unless it is blank. A text
+  // already pinned is made an `include` pin again, whatever its option was.
   const addFilter = (): void => {
-    const toAdd = filter.trim();
-    setFilter('');
+    const toAdd = search.trim();
+    setSearch('');
     if (toAdd == '') {
       return;
     }
     setFilters((pins) =>
       pins.some((pin) => pin.filter == toAdd)
-        ? pins
+        ? pins.map((pin) =>
+            pin.filter == toAdd ? { filter: toAdd, option: 'include' } : pin
+          )
         : [...pins, { filter: toAdd, option: 'include' }]
     );
   };
@@ -171,10 +177,10 @@ export function FilterPanel({
             <FilterPins filters={filters} setFilters={setFilters} />
             <VscodeTextfield
               className="search-bar"
-              value={filter}
+              value={search}
               placeholder={intl.formatMessage({
                 id: 'generalTests.searchPlaceholder',
-                defaultMessage: 'Rechercher un test…',
+                defaultMessage: 'Rechercher un test… (Entrée pour épingler)',
               })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
@@ -184,7 +190,7 @@ export function FilterPanel({
               }}
               onInput={(e) => {
                 const value = (e.target as HTMLInputElement).value;
-                setFilter(value);
+                setSearch(value);
               }}
             >
               <span className="codicon codicon-search" slot="content-before" />

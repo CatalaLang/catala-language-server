@@ -148,7 +148,7 @@
   "generalTests.filters": "Filtres",
   "generalTests.guiOnly": "Tests GUI uniquement",
   "generalTests.resetFilters": "Réinitialiser les filtres",
-  "generalTests.searchPlaceholder": "Rechercher un test…",
+  "generalTests.searchPlaceholder": "Rechercher un test… (Entrée pour épingler)",
   "generalTests.title": "Ensemble des tests",
   "generalTests.display": "Affichage :",
   "generalTests.card": "Carte",

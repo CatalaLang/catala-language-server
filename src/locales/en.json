@@ -148,7 +148,7 @@
   "generalTests.filters": "Filters",
   "generalTests.guiOnly": "GUI tests only",
   "generalTests.resetFilters": "Reset filters",
-  "generalTests.searchPlaceholder": "Search a test…",
+  "generalTests.searchPlaceholder": "Search a test… (Enter to pin)",
   "generalTests.title": "All tests",
   "generalTests.display": "Display:",
   "generalTests.card": "Card",

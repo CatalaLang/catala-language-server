@@ -20,17 +20,23 @@ export default function TestOverview({
 }: TestOverviewArg): ReactElement {
   const intl = useIntl();
   const [filters, setFilters] = useState<Filter[]>([]);
+  // The text being typed in the search box: it filters as an include pin
+  // until Enter makes it one.
+  const [search, setSearch] = useState<string>('');
   const [filterScope, setFilterScope] = useState<string[]>([]);
   const [filterGui, setFilterGui] = useState<boolean>(true);
   const [grid, setGrid] = useState<boolean>(true);
   const { tests, reload, onRun, runTests, refresh } = useTests(vscode);
 
+  const typed = search.trim();
+  const activeFilters: Filter[] =
+    typed == '' ? filters : [...filters, { filter: typed, option: 'include' }];
   const filteredTests = tests?.filter((test) =>
-    matchFilter(test, filters, filterScope, filterGui)
+    matchFilter(test, activeFilters, filterScope, filterGui)
   );
   // The scopes offered are those of the tests left by the other filters.
   const scopeTests = tests?.filter((test) =>
-    matchFilter(test, filters, [], filterGui)
+    matchFilter(test, activeFilters, [], filterGui)
   );
 
   return (
@@ -52,7 +58,7 @@ export default function TestOverview({
           <RunAllTests
             onRun={() =>
               runTests(
-                noFilter(filters, filterScope, filterGui)
+                noFilter(activeFilters, filterScope, filterGui)
                   ? 'all'
                   : filteredTests
               )
@@ -68,6 +74,8 @@ export default function TestOverview({
         setFilterGui={setFilterGui}
         filters={filters}
         setFilters={setFilters}
+        search={search}
+        setSearch={setSearch}
       />
       <div className="select-test-print">
         <FormattedMessage
@@ -138,7 +146,7 @@ export default function TestOverview({
           filtered={filteredTests}
           grid={grid}
           filterScope={filterScope}
-          filters={filters}
+          filters={activeFilters}
           onRun={onRun}
         />
       )}
