@@ -48,6 +48,7 @@
   font-weight: var(--field-label-font-weight);
   margin-bottom: var(--label-gap);
   font-size: var(--field-label-font-size);
+  overflow-wrap: anywhere;
 }
 
 .structural-item {
