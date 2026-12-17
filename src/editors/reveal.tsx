@@ -19,7 +19,7 @@ export function useReveal(): Reveal | undefined {
   return useContext(RevealContext);
 }
 
-function sameSegment(a: PathSegment, b: PathSegment): boolean {
+export function sameSegment(a: PathSegment, b: PathSegment): boolean {
   return a.kind === b.kind && a.value === b.value;
 }
 

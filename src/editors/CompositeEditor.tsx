@@ -7,7 +7,12 @@ import {
 } from 'react';
 import type { PathSegment, Typ } from '../generated/catala_types';
 import { wrapIdentifier } from './Identifier';
-import { pathStartsWith, useLinkedView, useReveal } from './reveal';
+import {
+  pathStartsWith,
+  sameSegment,
+  useLinkedView,
+  useReveal,
+} from './reveal';
 import { useIntl } from 'react-intl';
 import { CountBadge } from './badges';
 
@@ -20,6 +25,8 @@ import { CountBadge } from './badges';
 export type EditorItem = {
   /** The field name; also identifies the stored tab order, so keep it stable. */
   key: string;
+  /** The item's step in a path; by default, the struct field named [key]. */
+  segment?: PathSegment;
   label: ReactNode;
   type: Typ;
   editor: ReactElement;
@@ -44,7 +51,7 @@ type CompositeEditorProps = {
 // True if the type needs full-width rendering (not suitable for compact wrap).
 // TArray is handled separately as 'array' category before this check.
 function isStructural(typ: Typ): boolean {
-  if (typ.kind === 'TStruct') return true;
+  if (typ.kind === 'TStruct' || typ.kind === 'TTuple') return true;
   if (typ.kind === 'TArray') return true;
   if (typ.kind === 'TOption') return isStructural(typ.value);
   if (typ.kind === 'TEnum') {
@@ -181,11 +188,11 @@ export function CompositeEditor(props: CompositeEditorProps): ReactElement {
       return;
     revealed.current = reveal.nonce;
     const next = reveal.path[props.currentPath.length];
-    if (
-      next?.kind === 'StructField' &&
-      arrayItems.some((i) => i.key === next.value)
-    )
-      openTab(next.value);
+    if (next === undefined) return;
+    const tab = arrayItems.find(({ key, segment }) =>
+      sameSegment(segment ?? { kind: 'StructField', value: key }, next)
+    );
+    if (tab) openTab(tab.key);
   }, [reveal, props.currentPath, arrayItems]);
 
   return (

@@ -305,7 +305,7 @@ function formatDiffs(diffs: Diff[]): string {
       case 'ListIndex':
         return `[${s.value}]`;
       case 'TupleIndex':
-        return `(${s.value})`;
+        return `.${s.value + 1}`;
       case 'EnumPayload':
         return `<${s.value}>`;
     }
