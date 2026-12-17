@@ -91,6 +91,7 @@ export type RuntimeValueRaw =
 | { kind: 'Enum'; value: [EnumDeclaration, [string, Option<RuntimeValue>]] }
 | { kind: 'Struct'; value: [StructDeclaration, Map<string, RuntimeValue>] }
 | { kind: 'Array'; value: RuntimeValue[] }
+| { kind: 'Tuple'; value: RuntimeValue[] }
 | { kind: 'ScopeCall'; value: [ScopeCallDeclaration, Map<string, RuntimeValue>] }
 | { kind: 'Unset' }
 | { kind: 'NotOverridden' }
@@ -667,6 +668,8 @@ export function writeRuntimeValueRaw(x: RuntimeValueRaw, context: any = x): any 
       return ['Struct', ((x, context) => [writeStructDeclaration(x[0], x), _atd_write_assoc_map_to_object(writeRuntimeValue)(x[1], x)])(x.value, x)]
     case 'Array':
       return ['Array', _atd_write_array(writeRuntimeValue)(x.value, x)]
+    case 'Tuple':
+      return ['Tuple', _atd_write_array(writeRuntimeValue)(x.value, x)]
     case 'ScopeCall':
       return ['ScopeCall', ((x, context) => [writeScopeCallDeclaration(x[0], x), _atd_write_assoc_map_to_object(writeRuntimeValue)(x[1], x)])(x.value, x)]
     case 'Unset':
@@ -713,6 +716,8 @@ export function readRuntimeValueRaw(x: any, context: any = x): RuntimeValueRaw {
         return { kind: 'Struct', value: ((x, context): [StructDeclaration, Map<string, RuntimeValue>] => { _atd_check_json_tuple(2, x, context); return [readStructDeclaration(x[0], x), _atd_read_assoc_object_into_map(readRuntimeValue)(x[1], x)] })(x[1], x) }
       case 'Array':
         return { kind: 'Array', value: _atd_read_array(readRuntimeValue)(x[1], x) }
+      case 'Tuple':
+        return { kind: 'Tuple', value: _atd_read_array(readRuntimeValue)(x[1], x) }
       case 'ScopeCall':
         return { kind: 'ScopeCall', value: ((x, context): [ScopeCallDeclaration, Map<string, RuntimeValue>] => { _atd_check_json_tuple(2, x, context); return [readScopeCallDeclaration(x[0], x), _atd_read_assoc_object_into_map(readRuntimeValue)(x[1], x)] })(x[1], x) }
       default:

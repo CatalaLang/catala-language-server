@@ -412,8 +412,9 @@ function deepCloneRuntimeValue(value: RuntimeValue): RuntimeValue {
         return { kind: 'Struct', value: [structDecl, clonedData] };
       }
       case 'Array':
+      case 'Tuple':
         return {
-          kind: 'Array',
+          kind: raw.kind,
           value: raw.value.map((item) => deepCloneRuntimeValue(item)),
         };
       case 'Enum': {
@@ -498,6 +499,11 @@ export function ensureArrayUids(value: RuntimeValue): RuntimeValue {
             return ensureArrayUids(withUid);
           }),
         },
+      };
+    case 'Tuple':
+      return {
+        ...value,
+        value: { kind: 'Tuple', value: raw.value.map(ensureArrayUids) },
       };
     case 'Struct': {
       const [decl, data] = raw.value;

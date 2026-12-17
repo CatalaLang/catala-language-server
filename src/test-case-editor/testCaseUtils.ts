@@ -91,6 +91,8 @@ export function renderAtomicValue(
       return raw.value[0].struct_name;
     case 'Array':
       return `Array(${raw.value.length})`;
+    case 'Tuple':
+      return `Tuple(${raw.value.length})`;
     default:
       return 'Unknown value';
   }

@@ -52,6 +52,10 @@ export function arrayVal(items: RuntimeValue[]): RuntimeValue {
   return rv({ kind: 'Array', value: items });
 }
 
+export function tupleVal(parts: RuntimeValue[]): RuntimeValue {
+  return rv({ kind: 'Tuple', value: parts });
+}
+
 export function arrayValueDef(items: RuntimeValue[]): ValueDef {
   return { value: arrayVal(items) };
 }

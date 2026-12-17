@@ -94,8 +94,7 @@ let rec generate_default_value lang (typ : O.typ) : O.runtime_value =
     | TMoney -> O.Money 0
     | TDate -> O.Date { year = 2000; month = 1; day = 1 }
     | TDuration -> O.Duration { years = 0; months = 0; days = 0 }
-    | TTuple l ->
-      O.Array (List.map (generate_default_value lang) l |> Array.of_list)
+    | TTuple l -> O.Tuple (List.map (generate_default_value lang) l)
     | TStruct decl ->
       O.Struct
         ( decl,
@@ -195,6 +194,7 @@ let patch_paths
         attrs;
       }
     | O.Array t -> { value = O.Array (Array.map patch_value t); attrs }
+    | O.Tuple parts -> { value = O.Tuple (List.map patch_value parts); attrs }
     | O.ScopeCall (decl, args) ->
       {
         value =
@@ -691,6 +691,7 @@ let rec convert_atd_to_runtime_value : O.runtime_value -> Catala_runtime.Value.t
   | Array l ->
     let l = Array.map convert_atd_to_runtime_value l in
     V (Array Fun.id, l)
+  | Tuple parts -> V (Tuple Fun.id, List.map convert_atd_to_runtime_value parts)
   | ScopeCall (decl, _) ->
     failwith
       ("Cannot convert a call to "
@@ -781,6 +782,7 @@ let rec convert_to_json_input ({ value; _ } : O.runtime_value) : Yojson.Safe.t =
              | fname, v -> Some (fname, convert_to_json_input v))
            fl)
     | Array l -> `List (Array.to_list l |> List.map convert_to_json_input)
+    | Tuple parts -> `List (List.map convert_to_json_input parts)
     | ScopeCall (decl, _) ->
       raise
         (Unsupported

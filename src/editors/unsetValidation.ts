@@ -16,6 +16,7 @@ export function containsUnset(rv: RuntimeValue): boolean {
     case 'Unset':
       return true;
     case 'Array':
+    case 'Tuple':
       return rv.value.value.some(containsUnset);
     case 'Struct':
     case 'ScopeCall': {
@@ -63,12 +64,11 @@ function unsetPathIn(
   switch (raw.kind) {
     case 'Unset':
       return prefix;
-    case 'Array': {
+    case 'Array':
+    case 'Tuple': {
+      const kind = raw.kind === 'Array' ? 'ListIndex' : 'TupleIndex';
       for (const [i, item] of raw.value.entries()) {
-        const found = unsetPathIn(item, [
-          ...prefix,
-          { kind: 'ListIndex', value: i },
-        ]);
+        const found = unsetPathIn(item, [...prefix, { kind, value: i }]);
         if (found) return found;
       }
       return undefined;

@@ -5,6 +5,7 @@ import type {
   EnumDeclaration,
 } from '../../src/generated/catala_types';
 import { ensureArrayUids } from '../../src/editors/tableArrayUtils';
+import { arrayVal, intVal, rvWithUid, tupleVal } from './test-helpers';
 
 describe('ensureArrayUids', () => {
   it('stamps UIDs on array items that have none', () => {
@@ -158,6 +159,20 @@ describe('ensureArrayUids', () => {
       .value;
 
     expect(items[0].attrs.some((a) => a.kind === 'Uid')).toBe(true);
+  });
+
+  it('stamps the lists in a tuple, not its parts', () => {
+    const result = ensureArrayUids(
+      tupleVal([intVal(1), arrayVal([intVal(2)])])
+    );
+    expect(result).toEqual(
+      tupleVal([
+        intVal(1),
+        arrayVal([
+          rvWithUid({ kind: 'Integer', value: 2 }, expect.any(String)),
+        ]),
+      ])
+    );
   });
 
   it('is a no-op for primitive values', () => {

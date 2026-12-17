@@ -13,8 +13,20 @@ import {
   type EditorItem,
 } from '../../src/editors/CompositeEditor';
 import { RevealContext } from '../../src/editors/reveal';
-import { firstUnsetPath } from '../../src/editors/unsetValidation';
-import { arrayVal, enumVal, intVal, rv, structVal } from './test-helpers';
+import {
+  containsUnset,
+  firstUnsetPath,
+} from '../../src/editors/unsetValidation';
+import {
+  arrayVal,
+  enumVal,
+  intVal,
+  ioOf,
+  rv,
+  structVal,
+  testOf,
+  tupleVal,
+} from './test-helpers';
 import enMessages from '../../src/locales/en.json';
 
 const pointDecl: StructDeclaration = {
@@ -106,6 +118,20 @@ describe('firstUnsetPath', () => {
       { kind: 'StructField', value: 'x' },
     ]);
   });
+});
+
+it('finds a hole in a tuple, and names its part', () => {
+  const value = tupleVal([intVal(1), rv({ kind: 'Unset' })]);
+  const typ: Typ = {
+    kind: 'TTuple',
+    value: [{ kind: 'TInt' }, { kind: 'TInt' }],
+  };
+  const test = testOf('T', { t: ioOf(typ, { value }) }, {});
+  expect(containsUnset(value)).toBe(true);
+  expect(firstUnsetPath(test)).toEqual([
+    { kind: 'StructField', value: 't' },
+    { kind: 'TupleIndex', value: 1 },
+  ]);
 });
 
 function tab(key: string): EditorItem {

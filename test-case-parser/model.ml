@@ -534,15 +534,15 @@ let rec value_fits (t : O.typ) (v : O.runtime_value) : (unit, string) Result.t =
         | e -> e
     in
     go 0
-  | O.TTuple ts, O.Array elems when List.length ts = Array.length elems ->
+  | O.TTuple ts, O.Tuple parts when List.compare_lengths ts parts = 0 ->
     let rec go i = function
       | [] -> Ok ()
-      | et :: rest -> (
-        match under (Printf.sprintf "[%d]" i) (value_fits et elems.(i)) with
+      | (t, part) :: rest -> (
+        match under (Printf.sprintf "[%d]" i) (value_fits t part) with
         | Ok () -> go (i + 1) rest
         | e -> e)
     in
-    go 0 ts
+    go 0 (List.combine ts parts)
   | _ -> mismatch (typ_name t) (value_name v.O.value)
 
 and typ_name : O.typ -> string = function
@@ -573,6 +573,7 @@ and value_name : O.runtime_value_raw -> string = function
   | O.Struct (d, _) -> d.O.struct_name
   | O.ScopeCall (d, _) -> "output of " ^ d.O.scope_name
   | O.Array _ -> "a list"
+  | O.Tuple parts -> Printf.sprintf "a %d-tuple" (List.length parts)
   | O.Unset -> "no value"
   | O.NotOverridden -> "a default"
   | O.Empty -> "empty"
@@ -739,6 +740,17 @@ let rec print_catala_value
          ~pp_sep:(fun ppf () -> fprintf ppf ";@ ")
          (print_catala_value ~typ:None lang))
       (Array.to_seq vl)
+  | _, O.Tuple parts ->
+    let typs =
+      match typ with
+      | Some (O.TTuple ts) -> List.map Option.some ts
+      | _ -> List.map (fun _ -> None) parts
+    in
+    fprintf ppf "@[<hov 1>(%a)@]"
+      (pp_print_list
+         ~pp_sep:(fun ppf () -> fprintf ppf ",@ ")
+         (fun ppf (typ, part) -> print_catala_value ~typ lang ppf part))
+      (List.combine typs parts)
   | _, O.Empty -> pp_print_string ppf "impossible"
 
 let print_catala_value_opt ((_, l) as lang) ppf (t_in : O.test_io) =
