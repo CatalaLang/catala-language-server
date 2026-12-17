@@ -81,6 +81,11 @@ echo "$out" | grep -q '"assert_failures":true' \
 echo "$out" | grep -q '\["EnumPayload","Present"\]' \
     || { echo "FAIL: the diff path does not name the payload"; exit 1; }
 
+# ── a diff inside a tuple names the part ────────────────────────────────────
+catala testcase run --scope Ship_test reference_tuples.catala_en \
+    | grep -q '"diffs":\[{"path":\[\["StructField","quote"\],\["TupleIndex",1\]\]' \
+    || { echo "FAIL: the diff path does not name the tuple's part"; exit 1; }
+
 # ── a tuple is written in parentheses, and is a list in the input JSON ──────
 catala testcase generate tuples.catala_en --scope Ship --default-values > written_tuples.json
 catala testcase write --language en < written_tuples.json > written_tuples.catala_en
@@ -287,7 +292,7 @@ catala testcase generate formes_fr.catala_fr --scope T_aucune --default-values \
 # ── partial read ────────────────────────────────────────────────────────────
 # A healthy test must survive recovery intact: write the recovery back out and
 # typecheck it against the real module.
-for f in test_implicit_import test_context_vars test_optionals test_items test_bare test_spans; do
+for f in test_implicit_import test_context_vars test_optionals test_items test_bare test_spans reference_tuples; do
     catala testcase partial-read $f.catala_en \
         | catala testcase write --language en > partial_${f}_roundtrip.catala_en \
         || { echo "FAIL: partial read of $f"; exit 1; }
@@ -314,7 +319,7 @@ grep -q 'assertion (grant\.total = \$1000\.00)' partial_test_optionals_roundtrip
 # name and attribute. test_bare is exempt by design: it authors a constructor
 # bare, and a partial read will not invent the enum name a full read learns
 # from the declaration.
-for f in test_implicit_import test_context_vars test_optionals test_items test_spans; do
+for f in test_implicit_import test_context_vars test_optionals test_items test_spans reference_tuples; do
     catala testcase read $f.catala_en | catala testcase write --language en \
         > written2_$f.catala_en
     diff written2_$f.catala_en partial_${f}_roundtrip.catala_en \

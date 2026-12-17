@@ -12,5 +12,6 @@ declaration scope Paint_bare:
 ```catala
 scope Paint_bare:
   definition calc.shade equals Present content Green
+  definition calc.accent equals Mix content (1, 2)
   assertion (calc.done = true)
 ```

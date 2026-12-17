@@ -217,6 +217,7 @@ let rec get_value : type a.
       | _ -> Message.error ~pos "Invalid duration literal.")
     | EArray args ->
       O.Array (Array.of_list (List.map (get_value lang ctx) args))
+    | ETuple parts -> O.Tuple (List.map (get_value lang ctx) parts)
     | EScopeCall { scope; args } ->
       let decl = get_scope_call lang ctx scope in
       let given =
