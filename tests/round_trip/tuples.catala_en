@@ -1,0 +1,20 @@
+> Module Tuples
+
+```catala-metadata
+declaration structure Parcel:
+  data size content (integer, integer)
+  data fragile content boolean
+
+declaration scope Ship:
+  input pair content (integer, money)
+  input parcel content Parcel
+  input stops content list of (date, decimal)
+  input slot content optional of (integer, boolean)
+  input nested content ((integer, duration), list of integer, Parcel)
+  output quote content (integer, money)
+```
+
+```catala
+scope Ship:
+  definition quote equals (pair.1, pair.2)
+```

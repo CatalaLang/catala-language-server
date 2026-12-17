@@ -20,7 +20,7 @@ function cleanup(){
     rm -f opt_fr_roundtrip.catala_fr
     rm -f written_*.catala_en written2_*.catala_en
     rm -f dup_assert.catala_en unqual.catala_en
-    rm -f tint_inputs.json
+    rm -f tint_inputs.json written_tuples.json
     rm -rf _build
     rm -rf "$notes_scratch"
 }
@@ -80,6 +80,16 @@ echo "$out" | grep -q '"assert_failures":true' \
     || { echo "FAIL: the wrong expectation did not fail"; exit 1; }
 echo "$out" | grep -q '\["EnumPayload","Present"\]' \
     || { echo "FAIL: the diff path does not name the payload"; exit 1; }
+
+# ── a tuple is written in parentheses, and is a list in the input JSON ──────
+catala testcase generate tuples.catala_en --scope Ship --default-values > written_tuples.json
+catala testcase write --language en < written_tuples.json > written_tuples.catala_en
+clerk typecheck written_tuples.catala_en || { echo "FAIL: a written tuple does not typecheck"; exit 1; }
+node -e 'const d=JSON.parse(require("fs").readFileSync(0,"utf8"));
+         process.stdout.write(JSON.stringify(d[0].test_inputs))' < written_tuples.json \
+    | catala testcase serialize-inputs --input=- | tr -d ' \n' \
+    | grep -qF '"pair":["0","0."],"parcel":{"size":["0","0"],' \
+    || { echo "FAIL: the input JSON of a tuple"; exit 1; }
 
 # ── a bare constructor of a user enum survives input serialization ─────────
 # The input filter drops an absent option, not every payload-less constructor.

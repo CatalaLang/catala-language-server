@@ -4,6 +4,7 @@ import type {
   StructDeclaration,
 } from '../../src/generated/catala_types';
 import { cloneWithNewUid } from '../../src/editors/tableArrayUtils';
+import { arrayVal, rvWithUid, tupleVal } from './test-helpers';
 
 describe('cloneWithNewUid', () => {
   it('should regenerate UID at the top level', () => {
@@ -177,5 +178,14 @@ describe('cloneWithNewUid', () => {
 
     // Nested struct UID should be different
     expect(clonedAddressUid).not.toBe(originalAddressUid);
+  });
+
+  it('regenerates the uids of a list inside a tuple', () => {
+    const item = rvWithUid({ kind: 'Integer', value: 1 }, 'item');
+    const cloned = cloneWithNewUid(tupleVal([arrayVal([item])]));
+    const uid = expect.not.stringMatching(/^item$/);
+    expect(cloned.value).toEqual(
+      tupleVal([arrayVal([rvWithUid(item.value, uid)])]).value
+    );
   });
 });

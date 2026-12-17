@@ -1276,6 +1276,8 @@ function needsClearConfirm(rv: RuntimeValue): boolean {
   switch (v.kind) {
     case 'Array':
       return v.value.length > 0;
+    case 'Tuple':
+      return v.value.some((part) => part.value.kind !== 'Unset');
     case 'Struct':
       return Array.from(v.value[1].values()).some(
         (field) => field.value.kind !== 'Unset'

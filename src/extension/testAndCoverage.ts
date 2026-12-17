@@ -330,6 +330,8 @@ function formatDiffs(diffs: Diff[]): string {
         return rv.value.value[0].struct_name;
       case 'Array':
         return `[${rv.value.value.map(pp).join(', ')}]`;
+      case 'Tuple':
+        return `(${rv.value.value.map(pp).join(', ')})`;
       default:
         return '<value>';
     }

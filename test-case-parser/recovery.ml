@@ -354,9 +354,7 @@ let read_partial_test_one
                elems)
         with Err s -> Error s
       in
-      ok
-        (O.TTuple (List.map fst parts))
-        (O.Array (Array.of_list (List.map snd parts)))
+      ok (O.TTuple (List.map fst parts)) (O.Tuple (List.map snd parts))
     (* `1 year + 2 month`: how [write] spells a multi-unit duration. Still a
        literal. `+` on anything else is a computation, not a value. *)
     | Binop ((Add _, _), lhs, rhs) -> (
@@ -605,8 +603,8 @@ let rec adopt_typ (t : O.typ) (v : O.runtime_value) : O.runtime_value =
               | None -> None)
             d.O.inputs )
     | O.TArray et, O.Array elems -> O.Array (Array.map (adopt_typ et) elems)
-    | O.TTuple ts, O.Array elems when List.length ts = Array.length elems ->
-      O.Array (Array.mapi (fun i e -> adopt_typ (List.nth ts i) e) elems)
+    | O.TTuple ts, O.Tuple parts when List.compare_lengths ts parts = 0 ->
+      O.Tuple (List.map2 adopt_typ ts parts)
     | _ -> v.O.value
   in
   { v with O.value }
@@ -821,12 +819,12 @@ and carry_inside ~(old_typ : O.typ) ~(new_typ : O.typ) (v : O.runtime_value) :
            (List.init n (fun _ -> oe))
            (List.init n (fun _ -> ne))
            elems)
-    | O.TTuple ots, O.TTuple nts, O.Array elems
-      when List.length ots = List.length nts
-           && List.length nts = Array.length elems ->
+    | O.TTuple ots, O.TTuple nts, O.Tuple parts
+      when List.compare_lengths ots nts = 0
+           && List.compare_lengths nts parts = 0 ->
       Option.map
-        (fun a -> O.Array a)
-        (indexed (fun i -> `TupleIndex i) ots nts elems)
+        (fun a -> O.Tuple (Array.to_list a))
+        (indexed (fun i -> `TupleIndex i) ots nts (Array.of_list parts))
     | O.TOption oi, O.TOption ni, O.Enum (_, (ctor, Some p)) ->
       Option.map
         (fun c -> O.Enum (mk_optional_enum_decl ni, (ctor, Some c)))
@@ -1329,9 +1327,14 @@ let rebuild_broken_test
                       | O.Struct (_, fs) | O.ScopeCall (_, fs) ->
                         Option.bind (List.assoc_opt n fs) (fun v -> at v rest)
                       | _ -> None)
-                    | (`ListIndex i | `TupleIndex i) :: rest -> (
+                    | `ListIndex i :: rest -> (
                       match v.O.value with
                       | O.Array a when i < Array.length a -> at a.(i) rest
+                      | _ -> None)
+                    | `TupleIndex i :: rest -> (
+                      match v.O.value with
+                      | O.Tuple parts ->
+                        Option.bind (List.nth_opt parts i) (fun v -> at v rest)
                       | _ -> None)
                     | _ -> None
                   in

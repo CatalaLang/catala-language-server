@@ -11,6 +11,7 @@ module R = Recovery
 let money n = O.{ value = Money n; attrs = [] }
 let int n = O.{ value = Integer n; attrs = [] }
 let unset = O.{ value = Unset; attrs = [] }
+let tuple parts = O.{ value = Tuple parts; attrs = [] }
 let arr l = O.{ value = Array (Array.of_list l); attrs = [] }
 
 (* Options as the readers build them. *)
@@ -482,10 +483,10 @@ let check_nested_shapes () =
      R.carry_value
        ~old_typ:(TTuple [TInt; TMoney])
        ~new_typ:(TTuple [TInt; TDate])
-       (arr [int 1; money 5])
+       (tuple [int 1; money 5])
    with
   | R.Partial
-      ( { value = Array [| { value = Integer 1; _ }; { value = Unset; _ } |]; _ },
+      ( { value = Tuple [{ value = Integer 1; _ }; { value = Unset; _ }]; _ },
         [([`TupleIndex 1], TypeChanged _)] ) ->
     ()
   | r ->
