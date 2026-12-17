@@ -4,7 +4,8 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { type WebviewApi } from 'vscode-webview';
 
 import { AddNewTest, RunAllTests } from './buttons';
-import { Filter } from './Filter';
+import type { Filter } from '../FilterPin';
+import { FilterPanel } from './Filter';
 import { matchFilter, noFilter } from './testUtils';
 import { TestsGrid } from './TestsView';
 import { useTests } from './useTests';
@@ -18,14 +19,18 @@ export default function TestOverview({
   vscode,
 }: TestOverviewArg): ReactElement {
   const intl = useIntl();
-  const [filter, setFilter] = useState<string>('');
+  const [filters, setFilters] = useState<Filter[]>([]);
   const [filterScope, setFilterScope] = useState<string[]>([]);
   const [filterGui, setFilterGui] = useState<boolean>(true);
   const [grid, setGrid] = useState<boolean>(true);
   const { tests, reload, onRun, runTests, refresh } = useTests(vscode);
 
   const filteredTests = tests?.filter((test) =>
-    matchFilter(test, filter, filterScope, filterGui)
+    matchFilter(test, filters, filterScope, filterGui)
+  );
+  // The scopes offered are those of the tests left by the other filters.
+  const scopeTests = tests?.filter((test) =>
+    matchFilter(test, filters, [], filterGui)
   );
 
   return (
@@ -47,20 +52,22 @@ export default function TestOverview({
           <RunAllTests
             onRun={() =>
               runTests(
-                noFilter(filter, filterScope, filterGui) ? 'all' : filteredTests
+                noFilter(filters, filterScope, filterGui)
+                  ? 'all'
+                  : filteredTests
               )
             }
           />{' '}
         </div>
       </div>
-      <Filter
-        tests={tests}
+      <FilterPanel
+        scopeTests={scopeTests}
         setFilterScope={setFilterScope}
         filterScope={filterScope}
         filterGui={filterGui}
         setFilterGui={setFilterGui}
-        filter={filter}
-        setFilter={setFilter}
+        filters={filters}
+        setFilters={setFilters}
       />
       <div className="select-test-print">
         <FormattedMessage
@@ -131,6 +138,7 @@ export default function TestOverview({
           filtered={filteredTests}
           grid={grid}
           filterScope={filterScope}
+          filters={filters}
           onRun={onRun}
         />
       )}

@@ -226,7 +226,7 @@
   margin-left: auto;
   align-self: center;
   zoom: 1.4;
-  min-width: 240px;
+  max-width: 100%;
 }
 
 .no-tests {

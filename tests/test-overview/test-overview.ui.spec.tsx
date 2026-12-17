@@ -27,15 +27,18 @@ vi.mock('@vscode-elements/react-elements', () => ({
     value,
     placeholder,
     onInput,
+    onKeyDown,
   }: {
     value: string;
     placeholder: string;
     onInput: (e: React.FormEvent<HTMLInputElement>) => void;
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   }) => (
     <input
       value={value}
       placeholder={placeholder}
       onInput={onInput}
+      onKeyDown={onKeyDown}
       onChange={() => {}}
     />
   ),
@@ -106,11 +109,28 @@ const cardTitles = (): string[] =>
     (e) => e.textContent ?? ''
   );
 
+/** The search box. */
+const search = (): HTMLInputElement =>
+  screen.getByPlaceholderText<HTMLInputElement>('Search a test…');
+
+/** Types [text] in the search box and pins it with Enter. */
+function pin(text: string): void {
+  fireEvent.input(search(), { target: { value: text } });
+  fireEvent.keyDown(search(), { key: 'Enter' });
+}
+
+/** The pins of the search box, by their text. */
+const pins = (text: string): HTMLElement[] =>
+  Array.from(
+    document.querySelectorAll<HTMLElement>('#filter-pins > span')
+  ).filter((e) => e.textContent == text);
+
 /** The card of the test of that title. */
 function card(title: string): HTMLElement {
-  const item = screen
-    .getByText(title, { selector: '.test-title' })
-    .closest('.test-item');
+  // On the whole text of the title, which a highlight cuts into pieces.
+  const item = Array.from(document.querySelectorAll('.test-title'))
+    .find((e) => e.textContent == title)
+    ?.closest('.test-item');
   if (!(item instanceof HTMLElement)) {
     throw new Error(`No card for ${title}`);
   }
@@ -171,13 +191,64 @@ describe('listing', () => {
 });
 
 describe('filters', () => {
-  it('the search box narrows the list', () => {
+  it('the search box narrows the list once its text is pinned', () => {
     panel();
     listed([allowance, pension]);
-    fireEvent.input(screen.getByPlaceholderText('Search a test…'), {
-      target: { value: 'retirement' },
-    });
+    pin('retirement');
     expect(cardTitles()).toEqual(['Early retirement']);
+    expect(search().value).toBe('');
+    screen.getByTitle('I want "retirement" to appear');
+  });
+
+  it('the text an include pin matches is highlighted, whatever its case', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('RETIRE');
+    expect(
+      Array.from(card('Early retirement').querySelectorAll('mark')).map(
+        (m) => m.textContent
+      )
+    ).toEqual(['retire']);
+  });
+
+  it('an exclude pin highlights nothing', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('children');
+    fireEvent.click(pins('children')[0]);
+    pin('two');
+    fireEvent.click(pins('two')[0]);
+    expect(document.querySelectorAll('mark')).toHaveLength(0);
+  });
+
+  it('a click on a pin cycles it: include, exclude, ignore', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('retirement');
+    fireEvent.click(pins('retirement')[0]);
+    expect(cardTitles()).toEqual(['Two children']);
+    fireEvent.click(pins('retirement')[0]);
+    expect(cardTitles()).toEqual(['Two children', 'Early retirement']);
+    fireEvent.click(pins('retirement')[0]);
+    expect(cardTitles()).toEqual(['Early retirement']);
+  });
+
+  it('a pin goes away with its cross', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('retirement');
+    fireEvent.click(screen.getByTitle('Remove this filter'));
+    expect(cardTitles()).toEqual(['Two children', 'Early retirement']);
+    expect(pins('retirement')).toHaveLength(0);
+  });
+
+  it('a blank text or a text already pinned adds no pin', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('   ');
+    pin('retirement');
+    pin('retirement');
+    expect(pins('retirement')).toHaveLength(1);
   });
 
   it('a scope pin keeps the tests of that scope, under its name', () => {
@@ -192,8 +263,10 @@ describe('filters', () => {
     panel();
     listed([allowance, pension]);
     fireEvent.click(screen.getByText('Pension', { selector: '.scope-title' }));
+    pin('retirement');
     fireEvent.click(screen.getByText('Reset filters'));
     expect(cardTitles()).toEqual(['Two children', 'Early retirement']);
+    expect(pins('retirement')).toHaveLength(0);
   });
 });
 
