@@ -280,7 +280,19 @@ export default function ValueEditor(props: Props): ReactElement {
       );
       break;
     case 'TTuple':
-      editor = <i>Unimplemented Tuple type</i>;
+      editor = (
+        <TupleEditor
+          partTypes={typ.value}
+          valueDef={valueDef}
+          onValueChange={handleValueChange}
+          editorHook={editorHook}
+          currentPath={currentPath}
+          diffs={props.diffs}
+          editable={editable}
+          onDiffResolved={props.onDiffResolved}
+          onInvalidateDiffs={props.onInvalidateDiffs}
+        />
+      );
       break;
     case 'TArrow':
     case 'TUnit':
@@ -962,6 +974,7 @@ function MoneyEditor(props: MoneyEditorProps): ReactElement {
 
 type StructEditorProps = {
   structDeclaration: StructDeclaration;
+  fieldSegment?: (fieldName: string) => PathSegment;
   valueDef?: ValueDef;
   onValueChange(newValue: RuntimeValue): void;
   editorHook?: (editor: ReactElement, path: PathSegment[]) => ReactElement;
@@ -975,6 +988,7 @@ type StructEditorProps = {
 function StructEditor(props: StructEditorProps): ReactElement {
   const {
     structDeclaration,
+    fieldSegment = (value): PathSegment => ({ kind: 'StructField', value }),
     valueDef,
     onValueChange,
     editorHook,
@@ -1018,10 +1032,8 @@ function StructEditor(props: StructEditorProps): ReactElement {
   // Create editor items for CompositeEditor
   const editorItems = Array.from(fields.entries()).map(
     ([fieldName, fieldType]) => {
-      const childPath: PathSegment[] = [
-        ...currentPath,
-        { kind: 'StructField', value: fieldName },
-      ];
+      const segment = fieldSegment(fieldName);
+      const childPath = [...currentPath, segment];
       const fieldValue = currentMap.get(fieldName);
       const rawFieldValue = fieldValue?.value;
       const count =
@@ -1031,6 +1043,7 @@ function StructEditor(props: StructEditorProps): ReactElement {
 
       return {
         key: fieldName,
+        segment,
         label: fieldName,
         type: fieldType,
         count,
@@ -1068,6 +1081,49 @@ function StructEditor(props: StructEditorProps): ReactElement {
         <CompositeEditor items={editorItems} currentPath={currentPath} />
       </div>
     </NestingDepthIncrementer>
+  );
+}
+
+type TupleEditorProps = Omit<
+  StructEditorProps,
+  'structDeclaration' | 'fieldSegment'
+> & { partTypes: Typ[] };
+
+/** A tuple is edited as a structure whose fields are 1, 2, ..., the names
+ *  Catala accesses its parts by. */
+function TupleEditor(props: TupleEditorProps): ReactElement {
+  const { partTypes, valueDef, onValueChange, ...rest } = props;
+  const tuple = valueDef?.value;
+  const byName = <T,>(parts: T[]): Map<string, T> =>
+    new Map(parts.map((part, i) => [String(i + 1), part]));
+  const declaration = { struct_name: '', fields: byName(partTypes) };
+
+  return (
+    <StructEditor
+      {...rest}
+      structDeclaration={declaration}
+      fieldSegment={(name) => ({ kind: 'TupleIndex', value: Number(name) - 1 })}
+      valueDef={
+        tuple?.value.kind === 'Tuple'
+          ? {
+              value: createRuntimeValue(
+                {
+                  kind: 'Struct',
+                  value: [declaration, byName(tuple.value.value)],
+                },
+                tuple
+              ),
+            }
+          : undefined
+      }
+      onValueChange={({ value }) => {
+        if (value.kind !== 'Struct') return;
+        const parts = Array.from(value.value[1].values());
+        onValueChange(
+          createRuntimeValue({ kind: 'Tuple', value: parts }, tuple)
+        );
+      }}
+    />
   );
 }
 
