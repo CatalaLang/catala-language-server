@@ -5,9 +5,11 @@ declaration enumeration Colour:
   -- Red
   -- Green
   -- Blue
+  -- Mix content (integer, integer)
 
 declaration scope Paint:
   input shade content optional of Colour
+  input accent content Colour
   output done content boolean
 ```
 

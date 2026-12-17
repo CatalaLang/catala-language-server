@@ -1,0 +1,49 @@
+Written by the Catala testcase editor. Do not edit by hand.
+
+> Using Tuples
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = ""]
+declaration scope Ship_test:
+  output ship scope Tuples.Ship
+  
+```
+
+```catala
+scope Ship_test:
+  definition ship.pair equals (3, $4.50)
+  definition ship.parcel equals
+    Tuples.Parcel { -- size: (2, 5) -- fragile: true }
+  definition ship.stops equals
+    [#[testcase.uid = "stop-1"]
+     (|2026-01-01|, 1.5); #[testcase.uid = "stop-2"]
+     (|2026-02-01|, 2.0)]
+  definition ship.slot equals Present content (1, false)
+  definition ship.nested equals
+    ((1, 2 month + 3 day), [4; 5],
+     Tuples.Parcel { -- size: (6, 7) -- fragile: false })
+  assertion (ship.quote = (3, $5.00))
+```
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = "Half filled"]
+declaration scope Ship_holes:
+  output ship scope Tuples.Ship
+  
+```
+
+```catala
+scope Ship_holes:
+  definition ship.pair equals (impossible, $4.50)
+  definition ship.parcel equals
+    Tuples.Parcel { -- size: (2, impossible) -- fragile: true }
+  definition ship.stops equals []
+  definition ship.slot equals Present content (1, impossible)
+  definition ship.nested equals impossible
+```

@@ -15,5 +15,6 @@ declaration scope Paint_bare:
 ```catala
 scope Paint_bare:
   definition paint.shade equals Present content Bare.Colour.Green
+  definition paint.accent equals Bare.Colour.Mix content (1, 2)
   assertion (paint.done = true)
 ```
