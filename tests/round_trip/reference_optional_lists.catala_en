@@ -1,0 +1,35 @@
+Written by the Catala testcase editor. Do not edit by hand.
+
+> Using Optional_lists
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = "Empty list"]
+declaration scope Loans_empty:
+  output loans scope Optional_lists.Loans
+  
+```
+
+```catala
+scope Loans_empty:
+  definition loans.late_days equals Present content []
+  assertion (loans.total = 0)
+```
+
+```catala-metadata
+#[test]
+#[testcase.testui]
+#[testcase.test_description = ""]
+#[testcase.test_title = "Unset item"]
+declaration scope Loans_hole:
+  output loans scope Optional_lists.Loans
+  
+```
+
+```catala
+scope Loans_hole:
+  definition loans.late_days equals Present content [impossible]
+  assertion (loans.total = 1)
+```

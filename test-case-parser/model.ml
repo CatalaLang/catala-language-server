@@ -73,8 +73,8 @@ let rec get_typ lang ctx = function
   | TArray ty, _ -> O.TArray (get_typ lang ctx ty)
   | TArrow _, _ -> raise (Unsupported "function type")
   | TDefault _, _ -> raise (Unsupported "default type")
-  | TForAll _, _ -> raise (Unsupported "wildcard type")
-  | TVar _, _ -> raise (Unsupported "type variable")
+  (* Unknown type: inferred from [impossible] or an empty list. *)
+  | (TForAll _ | TVar _), _ -> O.TUnset
   | TClosureEnv, _ -> raise (Unsupported "closure type")
   | TError, _ -> raise (Unsupported "error type")
   | TAbstract _, _ -> raise (Unsupported "abstract type")
@@ -278,12 +278,7 @@ let rec get_value : type a.
             }
           in
           O.Enum (decl, none_field)
-        | _, Typed { ty; _ } ->
-          present
-            (match ty with
-            | TForAll _, _ ->
-              (* e.g., while reading 'Present content impossible' *) O.TUnset
-            | ty -> get_typ lang ctx ty)))
+        | _, Typed { ty; _ } -> present (get_typ lang ctx ty)))
     | EInj { name; e = ELit LUnit, _; cons } ->
       O.Enum (get_enum lang ctx name, (EnumConstructor.to_string cons, None))
     | EInj { name; e; cons } ->

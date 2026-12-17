@@ -1,0 +1,15 @@
+> Module Optional_lists
+
+```catala-metadata
+declaration scope Loans:
+  input late_days content optional of list of integer
+  output total content integer
+```
+
+```catala
+scope Loans:
+  definition total equals
+    match late_days with pattern
+    -- Absent: 0
+    -- Present content days: number of days
+```
