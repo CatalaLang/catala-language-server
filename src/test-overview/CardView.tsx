@@ -1,16 +1,21 @@
 import { Fragment, type ReactElement } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { OpenGUI, OpenTextEditor, RunIcon } from './buttons';
+import { RunIcon } from './buttons';
 import {
-  isGui,
+  hasDuplicateTitle,
   testDescription,
-  testFileName,
   testingScope,
   testTitle,
 } from './testUtils';
 import type { CardGridArg, TestItemArg, TestMacro } from './types';
-import { SeparationLine, TestDate, TestStateIcon } from './widgets';
+import {
+  DuplicateTitleWarning,
+  SeparationLine,
+  TestDate,
+  TestPath,
+  TestStateIcon,
+} from './widgets';
 import { HighlightText } from '../shared/Highlight';
 
 /**
@@ -19,45 +24,50 @@ import { HighlightText } from '../shared/Highlight';
  * mostly items with css to render them poperly
  *
  */
-function TestItem({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
+function TestItem({
+  vscode,
+  test,
+  filters,
+  onRun,
+  duplicateTitle,
+}: TestItemArg): ReactElement {
   const intl = useIntl();
   return (
     <div className="test-item">
       <div className="test-item-header">
-        <b
-          className="test-title"
-          title={intl.formatMessage({
-            id: 'generalTests.header.title',
-            defaultMessage: 'Titre',
-          })}
-        >
-          <HighlightText filters={filters} text={testTitle(test)} />
-        </b>
-        <span className="test-file" title={test.filename}>
-          <HighlightText filters={filters} text={testFileName(test)} />
-        </span>
-      </div>
-      <span
-        className="test-descr"
-        title={intl.formatMessage({
-          id: 'generalTests.header.description',
-          defaultMessage: 'Description',
-        })}
-      >
-        <HighlightText filters={filters} text={testDescription(test)} />
-      </span>
-      <SeparationLine />
-      <div className="footer">
+        <div className="test-title-row">
+          <b
+            className="test-title"
+            title={intl.formatMessage({
+              id: 'generalTests.header.title',
+              defaultMessage: 'Titre',
+            })}
+          >
+            <HighlightText filters={filters} text={testTitle(test)} />
+          </b>
+          {duplicateTitle && <DuplicateTitleWarning />}
+        </div>
         <TestStateIcon
           loading={test.loading}
           success={test.last_run?.success}
         />
+        <span className="test-file">
+          <TestPath vscode={vscode} test={test} filters={filters} />
+        </span>
+      </div>
+      <span className="test-descr" title={testDescription(test)}>
+        <HighlightText filters={filters} text={testDescription(test)} />
+      </span>
+      <SeparationLine />
+      <div className="footer">
         <span
+          className="test-date"
           title={intl.formatMessage({
             id: 'generalTests.header.lastTestDate',
             defaultMessage: 'Date du dernier test',
           })}
         >
+          <span className="codicon codicon-history" />
           {test.last_run !== undefined ? (
             <FormattedMessage
               id="generalTests.testedOn"
@@ -71,11 +81,6 @@ function TestItem({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
             />
           )}
         </span>
-        {isGui(test) ? (
-          <OpenGUI vscode={vscode} filename={test.filename} />
-        ) : (
-          <OpenTextEditor vscode={vscode} filename={test.filename} />
-        )}
         <RunIcon className="run-icon" onRun={() => onRun(test.test_id)} />
       </div>
     </div>
@@ -86,8 +91,9 @@ export function CardGrid({
   vscode,
   tests,
   filteredScope,
-  filters,
   onRun,
+  filters,
+  duplicateTitles,
 }: CardGridArg): ReactElement {
   let gridTests = new Map<string, TestMacro[]>();
   if (filteredScope.length != 0) {
@@ -118,8 +124,9 @@ export function CardGrid({
                   <TestItem
                     vscode={vscode}
                     test={elt}
-                    filters={filters}
                     onRun={onRun}
+                    filters={filters}
+                    duplicateTitle={hasDuplicateTitle(elt, duplicateTitles)}
                   />
                 </div>
               ))}
@@ -136,8 +143,9 @@ export function CardGrid({
             <TestItem
               vscode={vscode}
               test={elt}
-              filters={filters}
               onRun={onRun}
+              filters={filters}
+              duplicateTitle={hasDuplicateTitle(elt, duplicateTitles)}
             />
           </div>
         ))}

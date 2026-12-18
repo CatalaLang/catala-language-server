@@ -8,20 +8,21 @@ import {
 } from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import { type WebviewApi } from 'vscode-webview';
-
-import { writeTestsUpMessage } from '../generated/catala_types';
-import { OpenGUI, OpenTextEditor, RunIcon } from './buttons';
+import { RunIcon } from './buttons';
 import {
+  hasDuplicateTitle,
   hasFailure,
-  isGui,
   testDescription,
   testingScope,
   testTitle,
 } from './testUtils';
 import type { CardGridArg, TestItemArg, TestMacro } from './types';
-import { TestDate, TestStateIcon } from './widgets';
-import type { Filter } from '../FilterPin';
+import {
+  DuplicateTitleWarning,
+  TestDate,
+  TestPath,
+  TestStateIcon,
+} from './widgets';
 import { HighlightText } from '../shared/Highlight';
 
 /**
@@ -37,56 +38,17 @@ function isOverflowActive(event: HTMLSpanElement): boolean {
   );
 }
 
-function TestPath({
-  vscode,
-  test,
-  filters,
-}: {
-  vscode: WebviewApi<unknown>;
-  test: TestMacro;
-  filters: Filter[];
-}): ReactElement {
-  const displayed = test.relative_filename ?? test.filename;
-  // `+ 1` keeps the separator on the directory side, and yields 0 (hence an
-  // empty directory) when the path is a bare file name. Both separators are
-  // looked for, since the fallback path is whatever the host reported.
-  const cut =
-    Math.max(displayed.lastIndexOf('/'), displayed.lastIndexOf('\\')) + 1;
-  const directory = displayed.slice(0, cut);
-  const name = displayed.slice(cut);
-  return (
-    <a
-      href=""
-      title={test.filename}
-      onClick={(event) => {
-        event.preventDefault();
-        vscode.postMessage(
-          writeTestsUpMessage(
-            isGui(test)
-              ? { kind: 'OpenInTestEditor', value: test.filename }
-              : {
-                  kind: 'OpenInTextEditor',
-                  value: { value: test.filename },
-                }
-          )
-        );
-      }}
-    >
-      {directory == '' ? null : (
-        <span className="test-path-directory">
-          <HighlightText filters={filters} text={directory} />
-        </span>
-      )}
-      <HighlightText filters={filters} text={name} />
-    </a>
-  );
-}
-
 /**
  * The component to represent a Line in the table representation of the tests,
  * it has some logic due to the description that can overflow
  */
-function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
+function TestLine({
+  vscode,
+  test,
+  filters,
+  onRun,
+  duplicateTitle,
+}: TestItemArg): ReactElement {
   // This textRef is used on the description span, it will be set when
   // the span is rendered so that we can know if the span overflows or not
   const textRef = useRef<HTMLSpanElement>(null);
@@ -126,14 +88,19 @@ function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
       <th className="path-column">
         <TestPath vscode={vscode} test={test} filters={filters} />
       </th>
-      <td>
-        <HighlightText filters={filters} text={testTitle(test)} />
+      <td className="title-column">
+        <div className="test-title-row">
+          <span>
+            <HighlightText text={testTitle(test)} filters={filters} />
+          </span>
+          {duplicateTitle && <DuplicateTitleWarning />}
+        </div>
       </td>
-      <td>
+      <td className="scope-column">
         <HighlightText filters={filters} text={testingScope(test)} />
       </td>
       <td
-        className={overflowActive ? `descr-column` : ''}
+        className={`description-column ${overflowActive ? 'expandable' : ''}`}
         onClick={(event) => {
           if (overflowActive) {
             let selection = window.getSelection()?.toString();
@@ -156,7 +123,7 @@ function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
           />
         )}
       </td>
-      <td>
+      <td className="date-column">
         {test.last_run !== undefined ? (
           <TestDate date={test.last_run.date} />
         ) : (
@@ -166,27 +133,20 @@ function TestLine({ vscode, test, filters, onRun }: TestItemArg): ReactElement {
           />
         )}
       </td>
-      <td>
+      <td className="state-column">
         <TestStateIcon
           loading={test.loading}
           success={test.last_run?.success}
         />
       </td>
-      <td>
+      <td className="run-column">
         <RunIcon className="run-icon" onRun={() => onRun(test.test_id)} />
-      </td>
-      <td>
-        {isGui(test) ? (
-          <OpenGUI vscode={vscode} filename={test.filename} />
-        ) : (
-          <OpenTextEditor vscode={vscode} filename={test.filename} />
-        )}
       </td>
     </tr>
   );
 }
 
-function HeaderLine({ gui }: { gui: boolean }): ReactElement {
+function HeaderLine(): ReactElement {
   return (
     <thead>
       <tr>
@@ -196,43 +156,38 @@ function HeaderLine({ gui }: { gui: boolean }): ReactElement {
             defaultMessage="Fichier"
           />
         </th>
-        <td>
+        <td className="title-column">
           <FormattedMessage
             id="generalTests.header.title"
             defaultMessage="Titre"
           />
         </td>
-        <td>
+        <td className="scope-column">
           <FormattedMessage
             id="generalTests.header.scope"
             defaultMessage="Champ d'application"
           />
         </td>
-        <td>
+        <td className="description-column">
           <FormattedMessage
             id="generalTests.header.description"
             defaultMessage="Description"
           />
         </td>
-        <td>
+        <td className="date-column">
           <FormattedMessage
             id="generalTests.header.lastTestDate"
             defaultMessage="Date du dernier test"
           />
         </td>
-        <td>
+        <td className="state-column">
           <FormattedMessage
             id="generalTests.header.testResult"
-            defaultMessage="Résultat du test"
+            defaultMessage="Résultat"
           />
         </td>
-        <td>
+        <td className="run-column">
           <RunIcon onRun={() => {}} />
-        </td>
-        <td>
-          <FormattedMessage
-            id={gui ? 'generalTests.header.gui' : 'generalTests.header.editor'}
-          />
         </td>
       </tr>
     </thead>
@@ -245,6 +200,7 @@ export function TestList({
   tests,
   filteredScope,
   filters,
+  duplicateTitles,
 }: CardGridArg): ReactElement {
   let map = new Map<string, TestMacro[]>();
   let not_gui: TestMacro[] = [];
@@ -285,7 +241,7 @@ export function TestList({
           <Fragment key={testedScope}>
             <h1>{testedScope}</h1>
             <table className="test-list">
-              <HeaderLine gui={true} />
+              <HeaderLine />
               <tbody>
                 {tests.map((test) => (
                   <TestLine
@@ -294,6 +250,7 @@ export function TestList({
                     test={test}
                     onRun={onRun}
                     filters={filters}
+                    duplicateTitle={hasDuplicateTitle(test, duplicateTitles)}
                   />
                 ))}
               </tbody>
@@ -310,7 +267,7 @@ export function TestList({
             />
           </h1>
           <table className="test-list">
-            <HeaderLine gui={false} />
+            <HeaderLine />
             <tbody>
               {not_gui.map((test) => {
                 return (
@@ -320,6 +277,7 @@ export function TestList({
                     test={test}
                     onRun={onRun}
                     filters={filters}
+                    duplicateTitle={hasDuplicateTitle(test, duplicateTitles)}
                   />
                 );
               })}

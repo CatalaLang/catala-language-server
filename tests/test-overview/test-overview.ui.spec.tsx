@@ -111,7 +111,9 @@ const cardTitles = (): string[] =>
 
 /** The search box. */
 const search = (): HTMLInputElement =>
-  screen.getByPlaceholderText<HTMLInputElement>('Search a test…');
+  screen.getByPlaceholderText<HTMLInputElement>(
+    'Search a test… (Enter to pin)'
+  );
 
 /** Types [text] in the search box and pins it with Enter. */
 function pin(text: string): void {
@@ -122,7 +124,7 @@ function pin(text: string): void {
 /** The pins of the search box, by their text. */
 const pins = (text: string): HTMLElement[] =>
   Array.from(
-    document.querySelectorAll<HTMLElement>('#filter-pins > span')
+    document.querySelectorAll<HTMLElement>('.filter-pins > span')
   ).filter((e) => e.textContent == text);
 
 /** The card of the test of that title. */
@@ -191,7 +193,15 @@ describe('listing', () => {
 });
 
 describe('filters', () => {
-  it('the search box narrows the list once its text is pinned', () => {
+  it('the search box narrows the list while typing', () => {
+    panel();
+    listed([allowance, pension]);
+    fireEvent.input(search(), { target: { value: 'retirement' } });
+    expect(cardTitles()).toEqual(['Early retirement']);
+    expect(pins('retirement')).toHaveLength(0);
+  });
+
+  it('Enter pins the typed text, which keeps narrowing the list', () => {
     panel();
     listed([allowance, pension]);
     pin('retirement');
@@ -251,6 +261,36 @@ describe('filters', () => {
     expect(pins('retirement')).toHaveLength(1);
   });
 
+  it('a text pinned as exclude or ignore is made include again', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('retirement');
+    fireEvent.click(pins('retirement')[0]);
+    pin('retirement');
+    expect(pins('retirement')).toHaveLength(1);
+    screen.getByTitle('I want "retirement" to appear');
+    fireEvent.click(pins('retirement')[0]);
+    fireEvent.click(pins('retirement')[0]);
+    pin('retirement');
+    screen.getByTitle('I want "retirement" to appear');
+    expect(cardTitles()).toEqual(['Early retirement']);
+  });
+
+  it('a pin shows its option by an icon, not only by its colour', () => {
+    panel();
+    listed([allowance, pension]);
+    pin('retirement');
+    const icon = (): string | undefined =>
+      Array.from(pins('retirement')[0].querySelectorAll('.codicon'))
+        .map((e) => e.className)
+        .find((c) => !c.includes('codicon-close'));
+    expect(icon()).toContain('codicon-add');
+    fireEvent.click(pins('retirement')[0]);
+    expect(icon()).toContain('codicon-remove');
+    fireEvent.click(pins('retirement')[0]);
+    expect(icon()).toContain('codicon-circle-slash');
+  });
+
   it('a scope pin keeps the tests of that scope, under its name', () => {
     panel();
     listed([allowance, pension]);
@@ -264,9 +304,11 @@ describe('filters', () => {
     listed([allowance, pension]);
     fireEvent.click(screen.getByText('Pension', { selector: '.scope-title' }));
     pin('retirement');
+    fireEvent.input(search(), { target: { value: 'children' } });
     fireEvent.click(screen.getByText('Reset filters'));
     expect(cardTitles()).toEqual(['Two children', 'Early retirement']);
     expect(pins('retirement')).toHaveLength(0);
+    expect(search().value).toBe('');
   });
 });
 
@@ -291,6 +333,21 @@ describe('runs', () => {
     expect(sent(post)).toEqual([
       { kind: 'RunTests', value: [allowance.test_id] },
     ]);
+  });
+
+  it('a tile shows the tests in its state, and "Run tests" runs those', () => {
+    const post = panel();
+    listed([allowance, pension]);
+    hostSends(result(allowance, true));
+    hostSends(result(pension, false));
+    fireEvent.click(screen.getByRole('button', { name: /^Failed/ }));
+    expect(cardTitles()).toEqual(['Early retirement']);
+    fireEvent.click(screen.getByText('Run tests'));
+    expect(sent(post)).toEqual([
+      { kind: 'RunTests', value: [pension.test_id] },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: /^Total/ }));
+    expect(cardTitles()).toHaveLength(2);
   });
 
   it('"Run tests" asks for every test when no filter is on', () => {
@@ -335,7 +392,7 @@ describe('requests to the host', () => {
     const post = panel();
     listed([allowance]);
     fireEvent.click(
-      within(card('Two children')).getByTitle('Open the Catala editor')
+      within(card('Two children')).getByTitle(/^Open the Catala editor/)
     );
     expect(sent(post)).toEqual([
       { kind: 'OpenInTestEditor', value: allowance.filename },
@@ -346,7 +403,9 @@ describe('requests to the host', () => {
     const post = panel();
     listed([tax]);
     fireEvent.click(screen.getByRole('checkbox'));
-    fireEvent.click(within(card('TestTax')).getByTitle('Open the text editor'));
+    fireEvent.click(
+      within(card('TestTax')).getByTitle(/^Open the text editor/)
+    );
     expect(sent(post)).toEqual([
       { kind: 'OpenInTextEditor', value: { value: tax.filename } },
     ]);

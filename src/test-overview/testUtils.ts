@@ -90,6 +90,21 @@ export function noFilter(
   );
 }
 
+// The state the tiles of the overview filter the tests on.
+export type StateFilter = 'all' | 'passed' | 'failed';
+
+// A test that was never run is neither passed nor failed.
+export function matchState(test: TestMacro, state: StateFilter): boolean {
+  switch (state) {
+    case 'all':
+      return true;
+    case 'passed':
+      return test.last_run?.success === true;
+    case 'failed':
+      return failed(test);
+  }
+}
+
 // Explicitly `false`: a test that was never run has no `last_run` and does
 // not belong with the failures.
 function failed(test: TestMacro): boolean {
@@ -103,6 +118,29 @@ export function hasFailure(tests: TestMacro[]): boolean {
 /** Failed tests first, each part in the order it came in. */
 export function failuresFirst(tests: TestMacro[]): TestMacro[] {
   return [...tests.filter(failed), ...tests.filter((test) => !failed(test))];
+}
+
+/** The titles that more than one test of the editor (GUI) has. An empty
+ * title is not counted, nor are the other tests, whose title is their scope. */
+export function duplicateTitles(tests: ListedTest[]): Set<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const test of tests) {
+    if (!isGui(test)) continue;
+    const title = testTitle(test);
+    if (title === '') continue;
+    if (seen.has(title)) duplicates.add(title);
+    else seen.add(title);
+  }
+  return duplicates;
+}
+
+/** A plain test is never flagged, even if its scope is a duplicated title. */
+export function hasDuplicateTitle(
+  test: ListedTest,
+  duplicates: Set<string>
+): boolean {
+  return isGui(test) && duplicates.has(testTitle(test));
 }
 
 export function scopesFromTests(tests: TestMacro[]): string[] {

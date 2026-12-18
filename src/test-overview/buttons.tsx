@@ -21,8 +21,9 @@ export function RunAllTests({
         event.preventDefault();
         onRun();
       }}
-      className="vscode-button"
+      className="vscode-button primary"
     >
+      <span className="codicon codicon-play" />
       <FormattedMessage
         id="generalTests.runAllTests"
         defaultMessage="Lancer les tests"
@@ -52,6 +53,7 @@ export function AddNewTest({
         );
       }}
     >
+      <span className="codicon codicon-add" />
       <FormattedMessage
         id="generalTests.addTest"
         defaultMessage="Ajouter un test"
@@ -84,68 +86,6 @@ export function RunIcon({
         onRun();
       }}
       className={`codicon codicon-debug-start ${className}`}
-    />
-  );
-}
-
-/**
- * Component that represents a button to open the Catala Test Case editor
- * on a Catala file with a test.
- */
-export function OpenGUI({
-  vscode,
-  filename,
-}: {
-  vscode: WebviewApi<unknown>;
-  filename: string;
-}): ReactElement {
-  const intl = useIntl();
-  return (
-    <span
-      title={intl.formatMessage({
-        id: 'generalTests.tooltip.openGui',
-        defaultMessage: "Ouvrir l'éditeur Catala",
-      })}
-      onClick={(event) => {
-        event.preventDefault();
-        vscode.postMessage(
-          writeTestsUpMessage({ kind: 'OpenInTestEditor', value: filename })
-        );
-      }}
-      className="codicon codicon-eye open-gui"
-    />
-  );
-}
-
-/**
- * Component that represents a button to open a Catala file with a test
- * This button is here for Catala files with test but are not generated with
- * the Catala test case editor
- */
-export function OpenTextEditor({
-  vscode,
-  filename,
-}: {
-  vscode: WebviewApi<unknown>;
-  filename: string;
-}): ReactElement {
-  const intl = useIntl();
-  return (
-    <span
-      title={intl.formatMessage({
-        id: 'generalTests.tooltip.openTextEditor',
-        defaultMessage: "Ouvrir l'éditeur de texte",
-      })}
-      onClick={(event) => {
-        event.preventDefault();
-        vscode.postMessage(
-          writeTestsUpMessage({
-            kind: 'OpenInTextEditor',
-            value: { value: filename },
-          })
-        );
-      }}
-      className="codicon codicon-go-to-file open-text"
     />
   );
 }

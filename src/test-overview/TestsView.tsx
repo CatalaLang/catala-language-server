@@ -16,6 +16,7 @@ type TestGridArg = {
   filterScope: string[];
   filters: Filter[];
   onRun: (testId: string) => void;
+  duplicateTitles: Set<string>;
 };
 
 export function TestsGrid({
@@ -25,6 +26,7 @@ export function TestsGrid({
   filterScope,
   filters,
   onRun,
+  duplicateTitles,
 }: TestGridArg): ReactElement {
   if (filtered == undefined || filtered.length == 0) {
     return (
@@ -53,6 +55,7 @@ export function TestsGrid({
       tests={filtered}
       onRun={onRun}
       filters={filters}
+      duplicateTitles={duplicateTitles}
     />
   ) : (
     <TestList
@@ -61,6 +64,7 @@ export function TestsGrid({
       tests={filtered}
       onRun={onRun}
       filters={filters}
+      duplicateTitles={duplicateTitles}
     />
   );
 }

@@ -35,7 +35,7 @@ export function FilterPins({
     setFilters((old) => old.filter((current) => current.filter !== toRemove));
   };
   return (
-    <div id="filter-pins" style={pinsStyle}>
+    <div className="filter-pins" style={pinsStyle}>
       {filters.map((filter) => (
         <span
           id={`${filter.option}-${filter.filter}`}
@@ -47,6 +47,12 @@ export function FilterPins({
           style={{ ...pinStyle, ...pinBackground(filter.option) }}
           title={titlePin(intl, filter)}
         >
+          {/* Not only the colour tells the options apart: an icon does too.
+              The title of the pin says it in words. */}
+          <span
+            className={`codicon ${pinIcon(filter.option)}`}
+            aria-hidden="true"
+          />
           <span>{filter.filter}</span>
           <span
             className="codicon codicon-close"
@@ -104,6 +110,17 @@ function pinBackground(
         backgroundColor: 'var(--vscode-button-background)',
         opacity: '0.5',
       };
+  }
+}
+
+function pinIcon(option: 'include' | 'ignore' | 'exclude'): string {
+  switch (option) {
+    case 'include':
+      return 'codicon-add';
+    case 'exclude':
+      return 'codicon-remove';
+    case 'ignore':
+      return 'codicon-circle-slash';
   }
 }
 

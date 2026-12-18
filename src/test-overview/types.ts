@@ -15,6 +15,8 @@ export type TestItemArg = {
   test: TestMacro;
   filters: Filter[];
   onRun: (testId: string) => void;
+  // Another test has the same title
+  duplicateTitle: boolean;
 };
 
 export type CardGridArg = {
@@ -23,4 +25,5 @@ export type CardGridArg = {
   tests: TestMacro[];
   filters: Filter[];
   onRun: (testId: string) => void;
+  duplicateTitles: Set<string>;
 };
