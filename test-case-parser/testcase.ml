@@ -60,7 +60,7 @@ let cmd_generate =
               Commands.generate_cmd ?testing_scope:None a b c d e f))
       $ Cli.Flags.ex_scope
       $ Cli.Flags.include_dirs
-      $ Cli.Flags.Global.options
+      $ Cli.Flags.Global.options ()
       $ with_defaults
       $ enforce_module
       $ editor)
@@ -75,7 +75,7 @@ let cmd_read =
     Term.(
       const (fun a b c -> Project.guarded (fun () -> Commands.read_test a b c))
       $ Cli.Flags.include_dirs
-      $ Cli.Flags.Global.options
+      $ Cli.Flags.Global.options ()
       $ buffer_path)
 
 let cmd_rebuild =
@@ -89,7 +89,7 @@ let cmd_rebuild =
            is what the editor's recovery view renders.")
     Term.(
       const Recovery.rebuild_broken_test
-      $ Cli.Flags.Global.options
+      $ Cli.Flags.Global.options ()
       $ retarget
       $ buffer_path)
 
@@ -103,7 +103,7 @@ let cmd_partial_read =
            is what the file itself proves and no more. This is the reader that \
            still works when the scope under test has changed underneath the \
            file, and it must agree with $(b,read) wherever both succeed.")
-    Term.(const Recovery.read_partial_test $ Cli.Flags.Global.options)
+    Term.(const Recovery.read_partial_test $ Cli.Flags.Global.options ())
 
 let cmd_run =
   Cmd.v
@@ -119,7 +119,7 @@ let cmd_run =
     Term.(
       const Commands.run_test_cmd
       $ Cli.Flags.include_dirs
-      $ Cli.Flags.Global.options
+      $ Cli.Flags.Global.options ()
       $ Cli.Flags.ex_scope
       $ Cli.Flags.scope_input
       $ buffer_path)
@@ -133,7 +133,7 @@ let cmd_write =
            corresponding Catala file.")
     Term.(
       const (fun a b -> Project.guarded (fun () -> Model.write_catala a b))
-      $ Cli.Flags.Global.flags
+      $ Cli.Flags.Global.flags ()
       $ Cli.Flags.output)
 
 let cmd_serialize_inputs =

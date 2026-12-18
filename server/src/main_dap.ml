@@ -729,7 +729,7 @@ let () =
       ~path_rewrite:(fun s -> (s :> string))
         (* FIXME: this still prints warnings on stderr due to [Message] hard-wiring
        [ifprintf] formatters *)
-      ~disable_warnings:false ()
+      ()
   in
   let err_std =
     let pp_header ppf (l, h) =
