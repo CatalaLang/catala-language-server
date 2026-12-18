@@ -1,7 +1,11 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
-import type { RuntimeValue, Typ } from '../../src/generated/catala_types';
+import type {
+  EnumDeclaration,
+  RuntimeValue,
+  Typ,
+} from '../../src/generated/catala_types';
 import ValueEditor from '../../src/editors/ValueEditors';
 import { RevealContext } from '../../src/editors/reveal';
 import { firstUnsetPath } from '../../src/editors/unsetValidation';
@@ -9,6 +13,7 @@ import AssertionValueEditor from '../../src/test-case-editor/AssertionValueEdito
 import enMessages from '../../src/locales/en.json';
 import {
   arrayVal,
+  enumVal,
   expectValueKind,
   intVal,
   ioOf,
@@ -25,6 +30,14 @@ const ints: Typ = { kind: 'TArray', value: tInt };
 const tuple = (...value: Typ[]): Typ => ({ kind: 'TTuple', value });
 const pair = tuple(tInt, { kind: 'TMoney' });
 const unset = rv({ kind: 'Unset' });
+const optionOf = (payload: Typ): EnumDeclaration => ({
+  enum_name: 'Optional',
+  constructors: new Map([
+    ['Absent', null],
+    ['Present', { value: payload }],
+  ]),
+  ctor_attrs: new Map(),
+});
 
 /** The field of a part, by its label. */
 function part(label: string): HTMLElement {
@@ -44,6 +57,43 @@ describe('tuple editor', () => {
     });
     expect(within(part('1')).getByRole('textbox')).toHaveValue('3');
     expect(within(part('2')).getByRole('textbox')).toHaveValue('4.50');
+  });
+
+  it.each<[string, Typ, RuntimeValue, string[]]>([
+    ['a variable', pair, tupleVal([intVal(1), moneyVal(1)]), ['p.1', 'p.2']],
+    [
+      'a tuple in a tuple',
+      tuple(tInt, pair),
+      tupleVal([intVal(1), tupleVal([intVal(2), moneyVal(3)])]),
+      ['p.1', 'p.2', 'p.2.1', 'p.2.2'],
+    ],
+    [
+      'an element of a list',
+      { kind: 'TArray', value: pair },
+      arrayVal([rvWithUid(tupleVal([intVal(1), moneyVal(1)]).value, 'a')]),
+      ['p.1', 'p.2'],
+    ],
+    [
+      'an optional',
+      { kind: 'TOption', value: pair },
+      enumVal(optionOf(pair), 'Present', tupleVal([intVal(1), moneyVal(1)])),
+      ['p.1', 'p.2'],
+    ],
+  ])('labels the parts of %s like Catala', (_, typ, value, labels) => {
+    render(
+      <IntlProvider locale="en" messages={enMessages}>
+        <ValueEditor
+          testIO={ioOf(typ, { value })}
+          onValueChange={vi.fn()}
+          currentPath={[{ kind: 'StructField', value: 'p' }]}
+          diffs={[]}
+        />
+      </IntlProvider>
+    );
+    const shown = screen
+      .getAllByText(/^p\./, { selector: 'label, .tab' })
+      .map((label) => label.textContent);
+    expect(shown).toEqual(labels);
   });
 
   it('edits one part and keeps the rest, attributes included', () => {
@@ -117,8 +167,8 @@ describe('tuple editor', () => {
         />
       </IntlProvider>
     );
-    expect(part('2')).toHaveTextContent('Actual: 5.00');
-    expect(part('1')).not.toHaveTextContent('Actual');
+    expect(part('quote.2')).toHaveTextContent('Actual: 5.00');
+    expect(part('quote.1')).not.toHaveTextContent('Actual');
   });
 
   it('opens the tab of the part holding an unset value', () => {
@@ -140,6 +190,6 @@ describe('tuple editor', () => {
         </RevealContext.Provider>
       </IntlProvider>
     );
-    expect(container.querySelector('.tab.active')).toHaveTextContent('2');
+    expect(container.querySelector('.tab.active')).toHaveTextContent('t.2');
   });
 });

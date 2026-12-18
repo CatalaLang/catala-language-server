@@ -975,6 +975,7 @@ function MoneyEditor(props: MoneyEditorProps): ReactElement {
 type StructEditorProps = {
   structDeclaration: StructDeclaration;
   fieldSegment?: (fieldName: string) => PathSegment;
+  fieldLabel?: (fieldName: string) => string;
   valueDef?: ValueDef;
   onValueChange(newValue: RuntimeValue): void;
   editorHook?: (editor: ReactElement, path: PathSegment[]) => ReactElement;
@@ -989,6 +990,7 @@ function StructEditor(props: StructEditorProps): ReactElement {
   const {
     structDeclaration,
     fieldSegment = (value): PathSegment => ({ kind: 'StructField', value }),
+    fieldLabel = (name): string => name,
     valueDef,
     onValueChange,
     editorHook,
@@ -1044,7 +1046,7 @@ function StructEditor(props: StructEditorProps): ReactElement {
       return {
         key: fieldName,
         segment,
-        label: fieldName,
+        label: fieldLabel(fieldName),
         type: fieldType,
         count,
         hasUnset: fieldValue !== undefined && containsUnset(fieldValue),
@@ -1086,14 +1088,27 @@ function StructEditor(props: StructEditorProps): ReactElement {
 
 type TupleEditorProps = Omit<
   StructEditorProps,
-  'structDeclaration' | 'fieldSegment'
+  'structDeclaration' | 'fieldSegment' | 'fieldLabel'
 > & { partTypes: Typ[] };
+
+/** Catala-like name of the tuple at [path], e.g. `p.2`; list rows and enum
+ *  payloads add nothing (`l.1` for parts of a list `l` of pairs). */
+function tupleName(path: PathSegment[]): string | undefined {
+  let name: string | undefined;
+  for (const segment of path) {
+    if (segment.kind === 'StructField') name = segment.value;
+    else if (segment.kind === 'TupleIndex' && name !== undefined)
+      name += `.${segment.value + 1}`;
+  }
+  return name;
+}
 
 /** A tuple is edited as a structure whose fields are 1, 2, ..., the names
  *  Catala accesses its parts by. */
 function TupleEditor(props: TupleEditorProps): ReactElement {
   const { partTypes, valueDef, onValueChange, ...rest } = props;
   const tuple = valueDef?.value;
+  const name = tupleName(props.currentPath);
   const byName = <T,>(parts: T[]): Map<string, T> =>
     new Map(parts.map((part, i) => [String(i + 1), part]));
   const declaration = { struct_name: '', fields: byName(partTypes) };
@@ -1102,7 +1117,11 @@ function TupleEditor(props: TupleEditorProps): ReactElement {
     <StructEditor
       {...rest}
       structDeclaration={declaration}
-      fieldSegment={(name) => ({ kind: 'TupleIndex', value: Number(name) - 1 })}
+      fieldSegment={(index) => ({
+        kind: 'TupleIndex',
+        value: Number(index) - 1,
+      })}
+      fieldLabel={(index) => (name === undefined ? index : `${name}.${index}`)}
       valueDef={
         tuple?.value.kind === 'Tuple'
           ? {
