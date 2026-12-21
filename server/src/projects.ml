@@ -504,7 +504,17 @@ let default_config_from_dir ~on_error dir =
   Log.warn (fun m ->
       m "no clerk config file found, assuming default configuration");
   let project_dir = dir in
-  let clerk_config = Clerk_config.default_config in
+  let clerk_config =
+    (* The default include dirs are relative ("."). Resolve them against the
+       project directory, as [Utils.process_clerk_toml] does for a clerk.toml,
+       and not against the server's working directory, which depends on how
+       the editor started it. *)
+    let default = Clerk_config.default_config in
+    let include_dirs =
+      List.map (File.( / ) project_dir) default.global.include_dirs
+    in
+    { default with global = { default.global with include_dirs } }
+  in
   let project_include_dirs = retrieve_include_dirs clerk_config in
   let project_files, known_modules =
     retrieve_project_files ~on_error ~project_dir project_include_dirs

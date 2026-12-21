@@ -1,8 +1,8 @@
 (tests
- (names test scope_calls)
+ (names test scope_calls no_clerk)
  (package catala-lsp)
  (libraries lib catala_types_atd tezt qcheck)
- (modules Test Scope_calls)
+ (modules Test Scope_calls No_clerk)
  (deps
   (source_tree scope-calls))
  (flags (:standard) -open Lib -open Catala_types_atd))
