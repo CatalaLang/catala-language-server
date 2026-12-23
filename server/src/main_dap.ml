@@ -208,9 +208,8 @@ let update_env env =
        created as binders are entered during evaluation, so sorting by
        increasing uid lists variables in execution order. *)
     Var.Map.bindings env
-    |> List.sort (fun (v1, _) (v2, _) ->
-        Int.compare (Bindlib.uid_of v1) (Bindlib.uid_of v2))
-    |> List.map (fun (v, (e, _)) -> Bindlib.name_of v, e)
+    |> List.sort (fun (v1, _) (v2, _) -> Int.compare (Var.id v1) (Var.id v2))
+    |> List.map (fun (v, (e, _)) -> Var.name v, e)
   in
   current_env := loop [] env;
   current_env_lookup := fun i -> M.find i !m

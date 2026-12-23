@@ -24,10 +24,7 @@ open Lwt.Syntax
 module Runtime = Catala_runtime
 
 type ('a, 'r, 'b) env =
-  | Env of
-      ( (('a, 'r, yes) interpr_kind, 'b) gexpr,
-        (('a, 'r, yes) interpr_kind, 'b) gexpr * ('a, 'r, 'b) env )
-      Var.Map.t
+  | Env of ((('a, 'r, yes) interpr_kind, 'b) gexpr * ('a, 'r, 'b) env) Var.Map.t
 
 let empty_env = Env Var.Map.empty
 
@@ -44,16 +41,15 @@ let rec pp_env fmt (Env env) =
   Var.Map.bindings env
   |> fprintf fmt "@[<hov 2>%a@]"
        (pp_print_list ~pp_sep:pp_print_space (fun fmt (var, (v, env)) ->
-            fprintf fmt "%s#%i: %a {%a}" (Bindlib.name_of var)
-              (Bindlib.uid_of var) Expr.format v pp_env env))
+            fprintf fmt "%s#%i: %a {%a}" (Var.name var) (Var.id var) Expr.format
+              v pp_env env))
 
 let pp_toplevel_env fmt (Env env) =
   let open Format in
   Var.Map.bindings env
   |> fprintf fmt "@[<hov 2>%a@]"
        (pp_print_list ~pp_sep:pp_print_space (fun fmt (var, (v, _env)) ->
-            fprintf fmt "%s#%i: %a" (Bindlib.name_of var) (Bindlib.uid_of var)
-              Expr.format v))
+            fprintf fmt "%s#%i: %a" (Var.name var) (Var.id var) Expr.format v))
 
 let is_empty_error : type a. (a, 'm) gexpr -> bool =
  fun e -> match Mark.remove e with EEmpty -> true | _ -> false
@@ -823,7 +819,7 @@ let rec evaluate_expr_with_env : type d r.
         (Message.error ~pos "%a" Format.pp_print_text)
         "Variable '%s#%d' missing from environment at evaluation (should not \
          happen if term was well-typed)"
-        (Bindlib.name_of v) (Bindlib.uid_of v)
+        (Var.name v) (Var.id v)
     end
   | EExternal { name } ->
     let path =
@@ -867,8 +863,8 @@ let rec evaluate_expr_with_env : type d r.
     in
     match Mark.remove e1 with
     | EAbs { binder; _ } ->
-      if Bindlib.mbinder_arity binder = List.length args then
-        let vars, e = Bindlib.unmbind binder in
+      if Expr.binder_arity binder = List.length args then
+        let vars, e = Expr.unbind_nosubst binder in
         let env =
           List.fold_left2
             (fun (Env env) v (e, Env env') ->
@@ -878,8 +874,7 @@ let rec evaluate_expr_with_env : type d r.
         evaluate_expr_with_env ~on_expr env ctx e
       else
         Message.error ~pos "wrong function call, expected %d arguments, got %d"
-          (Bindlib.mbinder_arity binder)
-          (List.length args)
+          (Expr.binder_arity binder) (List.length args)
     | ECustom { obj; targs; tret } ->
       (* Applies the arguments one by one to the curried form *)
       let* o =

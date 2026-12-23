@@ -353,15 +353,15 @@ let rec traverse_typ (tctx : traversal_ctxt) ((typ, pos) : naked_typ * Pos.t) m
 
 (* Local variables are keyed on their Bindlib uid, so that a binder and its
    usages match. [id] stays [None]: it is reserved for [ScopeVar.id]s. *)
-let local_var_jump (var : _ Bindlib.var) (typ : typ) : jump =
-  let name = Bindlib.name_of var in
-  let hash = Hashtbl.hash (`Local_var, Bindlib.uid_of var) in
+let local_var_jump (var : Var.t) (typ : typ) : jump =
+  let name = Var.name var in
+  let hash = Hashtbl.hash (`Local_var, Var.id var) in
   { name; hash; typ; id = None }
 
 let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
   let open Shared_ast in
   let open Catala_utils in
-  let rec f (bnd_ctx : Bindlib.ctxt) (e : (scopelang, typed) gexpr) acc =
+  let rec f (e : (scopelang, typed) gexpr) acc =
     let (Typed { pos; ty = typ }) = Mark.get e in
 
     match Mark.remove e with
@@ -370,10 +370,10 @@ let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
         match Mark.remove just with
         (* ignore boolean conditions *)
         | ELit (LBool _) -> acc
-        | _ -> f bnd_ctx just acc
+        | _ -> f just acc
       in
-      let lfold x acc = List.fold_left (fun acc x -> f bnd_ctx x acc) acc x in
-      acc |> lfold excepts |> f bnd_ctx cons
+      let lfold x acc = List.fold_left (fun acc x -> f x acc) acc x in
+      acc |> lfold excepts |> f cons
     | ELit _l -> PMap.add pos (Literal typ) acc
     | ELocation (ScopelangScopeVar { name }) ->
       let (scope_var : ScopeVar.t), pos = name in
@@ -402,46 +402,42 @@ let traverse_expr (tctx : traversal_ctxt) (e : (scopelang, typed) gexpr) m =
       let hash = hash_info (module StructField) field in
       let var = Usage { name; hash; typ; id = None } in
       let acc = PMap.add pos var acc in
-      f bnd_ctx sub_expr acc
-    | EStruct { name; fields } ->
-      populate_struct_def tctx name fields acc (f bnd_ctx)
+      f sub_expr acc
+    | EStruct { name; fields } -> populate_struct_def tctx name fields acc f
     | EInj { name; e; cons } ->
       let acc = populate_enum_inject tctx name cons acc in
       if Mark.remove e = ELit LUnit then
         (* Don't recurse when the next expression is nil *)
         acc
-      else f bnd_ctx e acc
-    | EAbs { binder; pos; tys } ->
-      let xs, body, bnd_ctx = Bindlib.unmbind_in bnd_ctx binder in
-      let xs_info =
-        List.mapi (fun i (pos, tau) -> xs.(i), pos, tau) (List.combine pos tys)
-      in
+      else f e acc
+    | EAbs { binder; tys } ->
+      let xs, body = Expr.unbind_nosubst binder in
+      let xs_info = List.mapi (fun i tau -> xs.(i), Var.pos xs.(i), tau) tys in
       let acc =
         List.fold_left
           (fun acc (var, pos, typ) ->
             PMap.add pos (Definition (local_var_jump var typ)) acc)
           acc xs_info
       in
-      f bnd_ctx body acc
+      f body acc
     | EVar var -> PMap.add pos (Usage (local_var_jump var typ)) acc
     | EMatch { name = _; e; cases } ->
-      let acc = f bnd_ctx e acc in
+      let acc = f e acc in
       EnumConstructor.Map.fold
         (fun constr e acc ->
           let name = EnumConstructor.to_string constr in
           let hash = hash_info (module EnumConstructor) constr in
           let var = Usage { name; hash; typ; id = None } in
-          PMap.add pos var acc |> f bnd_ctx e)
+          PMap.add pos var acc |> f e)
         cases acc
-    | EScopeCall { scope; args } ->
-      populate_scopecall tctx pos scope args acc (f bnd_ctx)
-    | EApp _ -> Expr.shallow_fold (f bnd_ctx) e acc
+    | EScopeCall { scope; args } -> populate_scopecall tctx pos scope args acc f
+    | EApp _ -> Expr.shallow_fold f e acc
     | EEmpty | EIfThenElse _ | EArray _ | EAppOp _ | ETuple _ | ETupleAccess _
     | EFatalError _ | EPureDefault _ | EErrorOnEmpty _ | EPos _ | EAssert _
     | EBad ->
-      Expr.shallow_fold (f bnd_ctx) e acc
+      Expr.shallow_fold f e acc
   in
-  f Bindlib.empty_ctxt e m
+  f e m
 
 let traverse_scope_def tctx (rule : typed rule) m : PMap.acc =
   match rule with

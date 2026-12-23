@@ -198,9 +198,7 @@ let run_debugger
       (* Scope result variables *)
       StructField.Map.bindings fields
       |> List.rev_map (fun (sf, v) ->
-          let var =
-            Bindlib.new_var (fun _ -> Mark.remove v) (StructField.to_string sf)
-          in
+          let var = Var.make ~pos:(Expr.pos v) (StructField.to_string sf) in
           let expr =
             let field_pos = snd (StructField.get_info sf) in
             let (Typed { pos = _; ty }) = Mark.get v in
@@ -210,7 +208,7 @@ let run_debugger
           { value = Expr expr; env; breakpoint = false })
       |> Lwt.return
     | Ok result ->
-      let result_var = Bindlib.new_var (fun _ -> Mark.remove result) "Result" in
+      let result_var = Var.make ~pos:(Expr.pos result) "Result" in
       let env =
         Env (Var.Map.singleton result_var (result, Env Var.Map.empty))
       in

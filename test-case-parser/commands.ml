@@ -619,15 +619,17 @@ let retrieve_assertions_values
       field, v
     | _ -> assert false
   in
-  let code_items = dcalc_prg.code_items |> BoundList.to_seq |> List.of_seq in
+  let code_items =
+    dcalc_prg.code_items |> Scope.CodeItemList.to_seq |> List.of_seq
+  in
   List.fold_left
     (fun acc -> function
       | _, Topdef _ -> acc
       | _, ScopeDef (name, _) when not (ScopeName.equal name scope) -> acc
       | _, ScopeDef (_, body) ->
-        let _, body_list = Bindlib.unbind body.scope_body_expr in
+        let _, body_list = Scope.ScopeLetList.unbind body.scope_body_expr in
         let scope_lets : (dcalc, typed) gexpr scope_let list =
-          body_list |> BoundList.to_seq |> List.of_seq |> List.map snd
+          body_list |> Scope.ScopeLetList.to_seq |> List.of_seq |> List.map snd
         in
         List.filter_map
           (function
@@ -851,7 +853,7 @@ let run_with_inputs
   in
   let build_term program_fun =
     Expr.make_app (Expr.box program_fun) [input_expr]
-      [Expr.ty input_expr]
+      [Expr.ty input_expr.e]
       (Expr.pos program_fun)
     |> Expr.unbox
   in
@@ -881,7 +883,7 @@ let run_test include_dirs options testing_scope =
   let build_term program_fun =
     let _args, program_expr =
       match program_fun with
-      | EAbs { binder; _ }, _ -> Bindlib.unmbind binder
+      | EAbs { binder; _ }, _ -> Expr.unbind_nosubst binder
       | _ -> assert false
     in
     program_expr
